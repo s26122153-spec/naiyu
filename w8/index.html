@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>智慧冰箱清倉食譜生成器 🍳 | AI 可愛料理小幫手</title>
+    <title>智慧冰箱清倉食譜生成器 🍳 | 強化版 AI 可愛料理小幫手</title>
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Zen Maru Gothic, Fredoka & Noto Sans TC -->
@@ -120,6 +120,14 @@
             transform: rotate(-10deg) scale(1);
         }
 
+        /* 側邊抽屜動畫 */
+        .drawer-backdrop {
+            transition: opacity 0.25s ease;
+        }
+        .drawer-panel {
+            transition: transform 0.3s cubic-bezier(0.34, 1.25, 0.64, 1);
+        }
+
         /* Custom scrollbar for JSON viewer */
         pre::-webkit-scrollbar { width: 8px; height: 8px; }
         pre::-webkit-scrollbar-track { background: #1E293B; border-radius: 8px; }
@@ -133,21 +141,16 @@
         <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
             <!-- Mascot & Title -->
             <div class="flex items-center space-x-3">
-                <div class="fridge-mascot w-12 h-12 rounded-2xl bg-skyBlue kawaii-card-sm flex items-center justify-center relative select-none">
+                <div class="fridge-mascot w-12 h-12 rounded-2xl bg-skyBlue kawaii-card-sm flex items-center justify-center relative select-none shrink-0">
                     <!-- 可愛小冰箱 SVG 插畫 -->
                     <svg viewBox="0 0 64 64" class="w-9 h-9">
-                        <!-- 冰箱身體 -->
                         <rect x="14" y="8" width="36" height="48" rx="8" fill="#FFFFFF" stroke="#5C3A21" stroke-width="4"/>
-                        <!-- 上下門分隔線 -->
                         <line x1="14" y1="26" x2="50" y2="26" stroke="#5C3A21" stroke-width="3.5"/>
-                        <!-- 門把手 -->
                         <line x1="42" y1="15" x2="42" y2="21" stroke="#5C3A21" stroke-width="3.5" stroke-linecap="round"/>
                         <line x1="42" y1="32" x2="42" y2="41" stroke="#5C3A21" stroke-width="3.5" stroke-linecap="round"/>
-                        <!-- 可愛表情 -->
                         <circle cx="25" cy="17" r="2.2" fill="#5C3A21"/>
                         <circle cx="35" cy="17" r="2.2" fill="#5C3A21"/>
                         <path d="M 28 19 Q 30 22 32 19" fill="none" stroke="#5C3A21" stroke-width="2.2" stroke-linecap="round"/>
-                        <!-- 腮紅 -->
                         <circle cx="21" cy="20" r="2.5" fill="#FF8BA7" opacity="0.85"/>
                         <circle cx="39" cy="20" r="2.5" fill="#FF8BA7" opacity="0.85"/>
                     </svg>
@@ -155,38 +158,66 @@
                 </div>
                 <div>
                     <div class="flex items-center gap-2">
-                        <h1 class="text-lg sm:text-xl font-black text-cocoa tracking-tight">智慧冰箱清倉食譜生成器</h1>
+                        <h1 class="text-base sm:text-xl font-black text-cocoa tracking-tight">智慧冰箱清倉食譜生成器</h1>
                         <span class="hidden md:inline-block px-2.5 py-0.5 text-[11px] font-bold bg-cheeseYellow text-cocoa rounded-full border-2 border-cocoa">
-                            AI 料理魔法 ✨
+                            強化版 PRO ✨
                         </span>
                     </div>
-                    <p class="text-xs font-bold text-amber-800/80">把冰箱剩餘食材變成超美味便當料理！</p>
+                    <p class="text-[11px] sm:text-xs font-bold text-amber-800/80">份量計算 × 倒數計時 × 購物清單 × 收藏食譜本</p>
                 </div>
             </div>
 
-            <!-- Presentation / Demo Controls -->
-            <div class="flex items-center space-x-2 sm:space-x-3">
+            <!-- Presentation / Demo & Cookbook Controls -->
+            <div class="flex flex-wrap items-center gap-2">
                 <!-- Offline/Fallback Toggle -->
-                <label class="inline-flex items-center cursor-pointer bg-amber-50 px-3 py-1.5 rounded-full border-2 border-cocoa hover:bg-amber-100 transition" title="若教室無網路或 API 額度受限，可開啟離線展示模式">
+                <label class="inline-flex items-center cursor-pointer bg-amber-50 px-2.5 py-1.5 rounded-full border-2 border-cocoa hover:bg-amber-100 transition" title="若教室無網路或 API 額度受限，可開啟離線展示模式">
                     <input type="checkbox" id="offlineModeToggle" class="sr-only peer">
                     <div class="w-8 h-4 bg-stone-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-cocoa after:content-[''] after:absolute after:top-[1px] after:left-[1px] after:bg-white after:border-2 after:border-cocoa after:rounded-full after:h-3.5 after:w-3.5 after:transition-all peer-checked:bg-mintGreen relative border border-cocoa"></div>
-                    <span class="ml-2 text-xs font-bold text-cocoa select-none">離線範本</span>
+                    <span class="ml-1.5 text-xs font-bold text-cocoa select-none">離線範本</span>
                 </label>
 
+                <!-- My Recipe Book Drawer Button -->
+                <button onclick="openCookbookDrawer()" class="kawaii-btn inline-flex items-center px-3 py-1.5 sm:py-2 rounded-2xl text-xs sm:text-sm font-black text-cocoa bg-mintGreen hover:bg-emerald-300 relative">
+                    <span class="mr-1 text-base">📖</span>
+                    <span>我的食譜本</span>
+                    <span id="cookbookBadgeCount" class="ml-1.5 px-1.5 py-0.2 bg-white text-cocoa text-[11px] font-cute font-bold rounded-full border-2 border-cocoa">0</span>
+                </button>
+
                 <!-- One-Click Demo Button -->
-                <button onclick="triggerOneClickDemo()" class="kawaii-btn inline-flex items-center px-3.5 py-2 rounded-2xl text-xs sm:text-sm font-black text-cocoa bg-cheeseYellow hover:bg-amber-300">
-                    <span class="mr-1.5 text-base">🪄</span>
-                    一鍵 Demo 展示
+                <button onclick="triggerOneClickDemo()" class="kawaii-btn inline-flex items-center px-3 py-1.5 sm:py-2 rounded-2xl text-xs sm:text-sm font-black text-cocoa bg-cheeseYellow hover:bg-amber-300">
+                    <span class="mr-1 text-base">🪄</span>
+                    <span class="hidden sm:inline">一鍵 Demo 展示</span>
+                    <span class="sm:hidden">Demo</span>
                 </button>
             </div>
         </div>
     </header>
 
+    <!-- My Cookbook Slide-Over Drawer -->
+    <div id="cookbookBackdrop" onclick="closeCookbookDrawer()" class="drawer-backdrop fixed inset-0 bg-cocoa/40 backdrop-blur-[2px] z-40 hidden opacity-0"></div>
+    <aside id="cookbookDrawer" class="drawer-panel fixed top-0 right-0 h-full w-full max-w-sm bg-creamBg border-l-[3px] border-cocoa z-50 translate-x-full flex flex-col shadow-[-6px_0_0_#5C3A21]">
+        <div class="p-5 bg-mintGreen border-b-[3px] border-cocoa flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <span class="text-2xl">📖</span>
+                <div>
+                    <h2 class="text-lg font-black text-cocoa leading-tight">我的收藏食譜本</h2>
+                    <p class="text-[11px] font-bold text-emerald-950/80">自動儲存在瀏覽器中</p>
+                </div>
+            </div>
+            <button onclick="closeCookbookDrawer()" class="kawaii-btn w-9 h-9 rounded-xl bg-white text-cocoa font-black text-lg flex items-center justify-center">
+                ×
+            </button>
+        </div>
+        <div id="savedRecipesList" class="flex-grow overflow-y-auto p-4 space-y-3">
+            <!-- Saved recipes injected here -->
+        </div>
+    </aside>
+
     <!-- Notification Toast (Replaces alert()) -->
     <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 pointer-events-none"></div>
 
     <!-- Main Content Container -->
-    <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-9">
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
             
             <!-- Left Column: Cute Bento Fridge Input Panel (5 cols) -->
@@ -212,7 +243,7 @@
                 <!-- Ingredient Input Box -->
                 <div class="flex gap-2">
                     <div class="relative flex-grow">
-                        <input type="text" id="ingredientInput" placeholder="輸入食材，如：雞蛋、番茄..." 
+                        <input type="text" id="ingredientInput" placeholder="輸入食材，如：雞蛋、高麗菜..." 
                             class="w-full pl-4 pr-4 py-3 bg-creamBg border-[2.5px] border-cocoa rounded-2xl text-sm font-bold text-cocoa placeholder-amber-800/40 focus:outline-none focus:ring-4 focus:ring-cheeseYellow/60 transition"
                             onkeypress="handleInputKeyPress(event)">
                     </div>
@@ -268,7 +299,6 @@
                 
                 <!-- Empty / Initial State -->
                 <div id="emptyState" class="bg-white rounded-[28px] p-8 sm:p-12 text-center kawaii-card flex flex-col items-center justify-center min-h-[480px] relative overflow-hidden">
-                    <!-- Decorative Corner Stickers -->
                     <span class="absolute top-4 left-5 text-2xl transform -rotate-12 select-none">🍅</span>
                     <span class="absolute top-5 right-6 text-2xl transform rotate-12 select-none">🧀</span>
                     <span class="absolute bottom-5 left-7 text-2xl transform rotate-6 select-none">🥦</span>
@@ -279,7 +309,7 @@
                     </div>
                     <h3 class="text-2xl font-black text-cocoa mb-2">小廚師已經準備好開火囉！</h3>
                     <p class="text-sm font-bold text-amber-900/75 max-w-md mb-6 leading-relaxed">
-                        在左邊挑選冰箱裡的剩餘食材，AI 主廚會透過 <span class="px-1.5 py-0.5 bg-mintGreen/60 rounded-md border border-cocoa text-cocoa">Gemini 結構化 JSON</span> 幫你畫出一張專屬可愛食譜卡！
+                        在左邊挑選冰箱裡的剩餘食材，AI 主廚會透過 <span class="px-1.5 py-0.5 bg-mintGreen/60 rounded-md border border-cocoa text-cocoa">Gemini 結構化 JSON</span> 幫你畫出含「份量調整器、倒數計時器與購物清單」的專屬食譜卡！
                     </p>
                     <button onclick="triggerOneClickDemo()" class="kawaii-btn px-6 py-3 rounded-2xl bg-skyBlue hover:bg-sky-300 text-cocoa text-sm font-black inline-flex items-center">
                         <span class="mr-2 text-base">✨</span>
@@ -290,16 +320,14 @@
                 <!-- Cute Frying Pan Loading State -->
                 <div id="loadingState" class="hidden bg-white rounded-[28px] p-12 text-center kawaii-card flex flex-col items-center justify-center min-h-[480px]">
                     <div class="relative w-32 h-28 mb-4 flex items-end justify-center">
-                        <!-- Jumping Ingredients -->
                         <span class="jump-1 absolute top-2 left-7 text-2xl">🥚</span>
                         <span class="jump-2 absolute top-0 left-14 text-2xl">🍅</span>
                         <span class="jump-3 absolute top-3 right-7 text-2xl">🧀</span>
-                        <!-- Frying Pan -->
                         <div class="pan-animate text-6xl select-none">🍳</div>
                     </div>
                     <h3 class="text-xl font-black text-cocoa mb-2">滋滋滋～正在鍋子裡翻炒美味魔法 ✨</h3>
-                    <p class="text-sm font-bold text-pink-600 bg-pink-50 px-4 py-1.5 rounded-full border-2 border-cocoa animate-bounce" id="loadingSubtext">
-                        AI 主廚正在調配黃金比例與計算卡路里...
+                    <p class="text-sm font-bold text-pink-600 bg-pink-50 px-4 py-1.5 rounded-full border-2 border-cocoa animate-bounce">
+                        AI 主廚正在調配黃金比例、計時時間與購物清單...
                     </p>
                 </div>
 
@@ -308,10 +336,9 @@
                     
                     <!-- Main Recipe Journal Card & Nutrition Juice Bars -->
                     <div class="bg-white rounded-[28px] p-6 sm:p-8 kawaii-card relative">
-                        <!-- Top Washi Tape Decoration -->
                         <div class="w-28 h-5 bg-mintGreen border-2 border-cocoa rounded-sm mx-auto -mt-10 mb-4 shadow-sm transform rotate-1"></div>
 
-                        <!-- Meta Badges & Classroom Vote Button -->
+                        <!-- Meta Badges, Favorite & Classroom Vote -->
                         <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
                             <div class="flex flex-wrap items-center gap-2">
                                 <span id="resTimeBadge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-black bg-cheeseYellow text-cocoa border-2 border-cocoa">
@@ -321,30 +348,46 @@
                                     ⭐ 新手友善
                                 </span>
                                 <span id="resStyleBadge" class="inline-flex items-center px-3 py-1 rounded-full text-xs font-black bg-skyBlue text-cocoa border-2 border-cocoa">
-                                    家常快手
+                                    省時快手
                                 </span>
                             </div>
 
-                            <!-- Interactive Heart Vote Counter for Classroom Demo -->
-                            <button onclick="voteForRecipe()" class="kawaii-btn inline-flex items-center px-3 py-1 rounded-full text-xs font-black bg-rose-100 hover:bg-peachPink text-cocoa">
-                                <span id="voteHeartIcon" class="mr-1 text-sm">💖</span>
-                                <span>想吃投票：</span>
-                                <span id="voteCountNum" class="ml-1 font-cute text-sm text-rose-700">1</span>
-                            </button>
+                            <div class="flex items-center gap-2">
+                                <!-- Favorite Star Button -->
+                                <button id="favoriteBtn" onclick="toggleFavoriteCurrentRecipe()" class="kawaii-btn inline-flex items-center px-3 py-1 rounded-full text-xs font-black bg-amber-50 hover:bg-cheeseYellow text-cocoa">
+                                    <span id="favStarIcon" class="mr-1 text-sm">☆</span>
+                                    <span id="favBtnText">收藏食譜</span>
+                                </button>
+
+                                <!-- Interactive Heart Vote Counter -->
+                                <button onclick="voteForRecipe()" class="kawaii-btn inline-flex items-center px-3 py-1 rounded-full text-xs font-black bg-rose-100 hover:bg-peachPink text-cocoa">
+                                    <span id="voteHeartIcon" class="mr-1 text-sm">💖</span>
+                                    <span>想吃：</span>
+                                    <span id="voteCountNum" class="ml-0.5 font-cute text-sm text-rose-700">1</span>
+                                </button>
+                            </div>
                         </div>
 
-                        <!-- Dish Title & Cute Chef Comment -->
+                        <!-- Dish Title & Description -->
                         <h2 id="resTitle" class="text-2xl sm:text-3xl font-black text-cocoa mb-2 leading-snug"></h2>
-                        <p id="resDescription" class="text-sm font-bold text-amber-900/80 mb-4 leading-relaxed"></p>
+                        <p id="resDescription" class="text-sm font-bold text-amber-900/80 mb-5 leading-relaxed"></p>
 
-                        <!-- Cute Chef Comment Speech Bubble -->
-                        <div class="mb-6 p-3.5 rounded-2xl bg-pink-50 border-2 border-cocoa flex items-center space-x-3">
-                            <div class="w-10 h-10 rounded-full bg-peachPink border-2 border-cocoa flex items-center justify-center text-xl shrink-0">
-                                👩‍🍳
+                        <!-- 【強化功能 1】人數份量動態調整器 (1～6人份) -->
+                        <div class="mb-5 p-3.5 rounded-2xl bg-sky-50 border-[2.5px] border-cocoa flex flex-wrap items-center justify-between gap-3">
+                            <div class="flex items-center space-x-2.5">
+                                <span class="w-8 h-8 rounded-xl bg-skyBlue border-2 border-cocoa flex items-center justify-center text-base">🍽️</span>
+                                <div>
+                                    <span class="text-xs font-black text-cocoa block">動態份量調整器</span>
+                                    <span class="text-[11px] font-bold text-sky-900/75">即時按比例重算所有食材用量與營養素！</span>
+                                </div>
                             </div>
-                            <div>
-                                <span class="text-[11px] font-black text-rose-600 uppercase tracking-wider block">AI 主廚可愛點評 💬</span>
-                                <p id="resCuteComment" class="text-xs sm:text-sm font-bold text-cocoa"></p>
+                            <div class="flex items-center space-x-2 bg-white px-2 py-1.5 rounded-2xl border-2 border-cocoa">
+                                <button onclick="changeServings(-1)" class="kawaii-btn w-8 h-8 rounded-xl bg-peachPink hover:bg-rose-300 text-cocoa font-black text-base flex items-center justify-center" title="減少一人份">−</button>
+                                <div class="px-2 text-center min-w-[68px]">
+                                    <span id="currentServingsDisplay" class="font-cute text-xl font-bold text-cocoa">2</span>
+                                    <span class="text-xs font-black text-cocoa ml-0.5">人份</span>
+                                </div>
+                                <button onclick="changeServings(1)" class="kawaii-btn w-8 h-8 rounded-xl bg-mintGreen hover:bg-emerald-300 text-cocoa font-black text-base flex items-center justify-center" title="增加一人份">＋</button>
                             </div>
                         </div>
 
@@ -352,7 +395,8 @@
                         <div class="bg-creamBg rounded-2xl p-5 border-[2.5px] border-cocoa">
                             <div class="flex items-center justify-between mb-4">
                                 <h3 class="text-xs sm:text-sm font-black text-cocoa flex items-center">
-                                    <span class="mr-1.5 text-base">⚡</span> 單人份能量與營養果汁條
+                                    <span class="mr-1.5 text-base">⚡</span> 
+                                    總能量與營養果汁條（<span id="nutServingsLabel" class="text-rose-600">2 人份</span>）
                                 </h3>
                                 <div class="bg-cheeseYellow px-3 py-1 rounded-xl border-2 border-cocoa">
                                     <span id="resCalories" class="font-cute text-xl sm:text-2xl font-bold text-cocoa">0</span>
@@ -360,98 +404,108 @@
                                 </div>
                             </div>
 
-                            <!-- Macros Grid with Cute Chunky Progress Bars -->
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                                <!-- Protein -->
                                 <div class="bg-white p-3 rounded-2xl border-2 border-cocoa">
                                     <div class="flex justify-between text-xs font-black mb-1.5">
                                         <span class="text-cocoa">💪 蛋白質</span>
                                         <span id="resProteinText" class="font-cute text-sky-600 text-sm">0g</span>
                                     </div>
                                     <div class="w-full bg-stone-200 rounded-full h-3.5 border-2 border-cocoa overflow-hidden p-0.5">
-                                        <div id="resProteinBar" class="bg-skyBlue h-full rounded-full transition-all duration-700" style="width: 0%"></div>
+                                        <div id="resProteinBar" class="bg-skyBlue h-full rounded-full transition-all duration-500" style="width: 0%"></div>
                                     </div>
                                 </div>
-                                <!-- Carbs -->
                                 <div class="bg-white p-3 rounded-2xl border-2 border-cocoa">
                                     <div class="flex justify-between text-xs font-black mb-1.5">
                                         <span class="text-cocoa">🍚 碳水化合物</span>
                                         <span id="resCarbsText" class="font-cute text-amber-600 text-sm">0g</span>
                                     </div>
                                     <div class="w-full bg-stone-200 rounded-full h-3.5 border-2 border-cocoa overflow-hidden p-0.5">
-                                        <div id="resCarbsBar" class="bg-cheeseYellow h-full rounded-full transition-all duration-700" style="width: 0%"></div>
+                                        <div id="resCarbsBar" class="bg-cheeseYellow h-full rounded-full transition-all duration-500" style="width: 0%"></div>
                                     </div>
                                 </div>
-                                <!-- Fat -->
                                 <div class="bg-white p-3 rounded-2xl border-2 border-cocoa">
                                     <div class="flex justify-between text-xs font-black mb-1.5">
                                         <span class="text-cocoa">🥑 脂質</span>
                                         <span id="resFatText" class="font-cute text-rose-600 text-sm">0g</span>
                                     </div>
                                     <div class="w-full bg-stone-200 rounded-full h-3.5 border-2 border-cocoa overflow-hidden p-0.5">
-                                        <div id="resFatBar" class="bg-peachPink h-full rounded-full transition-all duration-700" style="width: 0%"></div>
+                                        <div id="resFatBar" class="bg-peachPink h-full rounded-full transition-all duration-500" style="width: 0%"></div>
                                     </div>
                                 </div>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Ingredients Split Bento Boxes -->
+                    <!-- Ingredients & 【強化功能 3】Shopping List Split Bento Boxes -->
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                         <!-- Fridge Ingredients Used -->
                         <div class="bg-white rounded-[26px] p-6 kawaii-card">
-                            <h3 class="text-base font-black text-cocoa mb-4 flex items-center">
-                                <span class="w-8 h-8 rounded-xl bg-mintGreen border-2 border-cocoa inline-flex items-center justify-center mr-2 text-base">
-                                    🥬
+                            <h3 class="text-base font-black text-cocoa mb-4 flex items-center justify-between">
+                                <span class="flex items-center">
+                                    <span class="w-8 h-8 rounded-xl bg-mintGreen border-2 border-cocoa inline-flex items-center justify-center mr-2 text-base">🥬</span>
+                                    完整食材用量清單
                                 </span>
-                                冰箱主角食材
                             </h3>
-                            <ul id="resFridgeIngredients" class="space-y-2.5 text-sm">
+                            <ul id="resIngredientsList" class="space-y-2.5 text-sm">
                                 <!-- Items injected by JS -->
                             </ul>
                         </div>
 
-                        <!-- Basic Seasonings Needed -->
-                        <div class="bg-white rounded-[26px] p-6 kawaii-card">
-                            <h3 class="text-base font-black text-cocoa mb-4 flex items-center">
-                                <span class="w-8 h-8 rounded-xl bg-cheeseYellow border-2 border-cocoa inline-flex items-center justify-center mr-2 text-base">
-                                    🧂
-                                </span>
-                                魔法調味料與備料
-                            </h3>
-                            <ul id="resSeasonings" class="space-y-2.5 text-sm">
-                                <!-- Items injected by JS -->
-                            </ul>
+                        <!-- Missing Items One-Click Shopping List -->
+                        <div class="bg-white rounded-[26px] p-6 kawaii-card flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-center justify-between mb-4">
+                                    <h3 class="text-base font-black text-cocoa flex items-center">
+                                        <span class="w-8 h-8 rounded-xl bg-peachPink border-2 border-cocoa inline-flex items-center justify-center mr-2 text-base">🛒</span>
+                                        缺少食材購物清單
+                                    </h3>
+                                </div>
+                                <ul id="resShoppingList" class="space-y-2.5 text-sm mb-4">
+                                    <!-- Shopping list checkboxes injected by JS -->
+                                </ul>
+                            </div>
+                            <button onclick="copyShoppingList()" class="kawaii-btn w-full py-2.5 px-4 rounded-2xl bg-cheeseYellow hover:bg-amber-300 text-cocoa font-black text-xs sm:text-sm flex items-center justify-center space-x-1.5">
+                                <span>📋</span>
+                                <span>一鍵複製採買清單（可貼到 LINE）</span>
+                            </button>
                         </div>
                     </div>
 
-                    <!-- Step-by-step Cooking Guide with Cute Stamp -->
+                    <!-- Step-by-step Cooking Guide with 【強化功能 2】Timers & Cute Stamp -->
                     <div class="bg-white rounded-[28px] p-6 sm:p-8 kawaii-card">
                         <div class="flex flex-wrap items-center justify-between gap-2 mb-5">
                             <h3 class="text-lg font-black text-cocoa flex items-center">
-                                <span class="w-8 h-8 rounded-xl bg-peachPink border-2 border-cocoa inline-flex items-center justify-center mr-2.5 text-base">
-                                    📝
-                                </span>
+                                <span class="w-8 h-8 rounded-xl bg-peachPink border-2 border-cocoa inline-flex items-center justify-center mr-2.5 text-base">📝</span>
                                 跟著小廚師一步步做！
                             </h3>
                             <span class="text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-cocoa border border-cocoa">
-                                👆 點擊步驟卡片可蓋上「完成印章」喔！
+                                👆 點擊步驟可蓋上「完成啦！✓」印章
                             </span>
                         </div>
 
                         <div id="resStepsContainer" class="space-y-3.5">
-                            <!-- Step cards injected by JS -->
+                            <!-- Step cards with optional countdown timers injected by JS -->
+                        </div>
+                    </div>
+
+                    <!-- 【強化功能 5】Cute Sticky Notes: Chef Tips & Storage Tip -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <!-- Chef Tips Sticky Note -->
+                        <div class="bg-amber-100 rounded-[24px] p-5 kawaii-card relative transform -rotate-1 hover:rotate-0 transition">
+                            <div class="w-16 h-4 bg-cheeseYellow/90 border-2 border-cocoa rounded-sm mx-auto -mt-7 mb-2 shadow-sm"></div>
+                            <h4 class="text-sm font-black text-cocoa mb-2 flex items-center">
+                                <span class="text-lg mr-1.5">💡</span> 主廚偷吃步 (Chef's Tip)
+                            </h4>
+                            <p id="resChefTips" class="text-xs sm:text-sm font-bold text-amber-950 leading-relaxed"></p>
                         </div>
 
-                        <!-- Chef's Tip Callout -->
-                        <div class="mt-6 p-4 rounded-2xl bg-amber-100/90 border-[2.5px] border-cocoa flex items-start space-x-3">
-                            <div class="w-9 h-9 rounded-2xl bg-cheeseYellow border-2 border-cocoa flex items-center justify-center text-lg shrink-0 mt-0.5">
-                                💡
-                            </div>
-                            <div>
-                                <h4 class="text-xs font-black text-cocoa uppercase tracking-wider mb-1">零失敗美味小秘訣</h4>
-                                <p id="resChefTip" class="text-sm font-bold text-amber-950 leading-relaxed"></p>
-                            </div>
+                        <!-- Storage Tip Sticky Note -->
+                        <div class="bg-emerald-100 rounded-[24px] p-5 kawaii-card relative transform rotate-1 hover:rotate-0 transition">
+                            <div class="w-16 h-4 bg-mintGreen border-2 border-cocoa rounded-sm mx-auto -mt-7 mb-2 shadow-sm"></div>
+                            <h4 class="text-sm font-black text-cocoa mb-2 flex items-center">
+                                <span class="text-lg mr-1.5">❄️</span> 剩餘食材保存建議
+                            </h4>
+                            <p id="resStorageTip" class="text-xs sm:text-sm font-bold text-emerald-950 leading-relaxed"></p>
                         </div>
                     </div>
 
@@ -462,7 +516,7 @@
                                 <span class="px-2.5 py-1 rounded-lg bg-mintGreen text-cocoa text-xs font-mono font-black border-2 border-cocoa">
                                     JSON Schema
                                 </span>
-                                <span class="text-sm font-bold text-amber-100">🔍 查看 AI 回傳的結構化原始 JSON 資料（專題技術亮點）</span>
+                                <span class="text-sm font-bold text-amber-100">🔍 查看 AI 回傳的結構化原始 JSON 資料</span>
                             </div>
                             <div class="flex items-center space-x-2">
                                 <span id="dataSourceBadge" class="hidden sm:inline-block text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-emerald-300 border border-slate-700">
@@ -475,7 +529,7 @@
                         <div id="jsonViewerPanel" class="hidden border-t-2 border-slate-700 p-5 bg-slate-950">
                             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                                 <p class="text-xs text-slate-300">
-                                    透過設定 <code class="text-amber-300">responseMimeType: "application/json"</code> 與 <code class="text-amber-300">responseSchema</code>，讓 AI 穩定輸出可程式化排版的資料結構！
+                                    透過 <code class="text-amber-300">responseMimeType: "application/json"</code> 與完整 <code class="text-amber-300">responseSchema</code>，實現動態份量運算、計時器與購物清單！
                                 </p>
                                 <button onclick="copyRawJson()" class="px-3 py-1.5 rounded-xl bg-cheeseYellow hover:bg-amber-300 text-cocoa text-xs font-black transition shrink-0">
                                     📋 複製 JSON
@@ -493,7 +547,7 @@
     <!-- Footer -->
     <footer class="border-t-[3px] border-cocoa bg-white/90 py-4 mt-10">
         <div class="max-w-6xl mx-auto px-4 text-center text-xs font-bold text-cocoa">
-            🍱 電腦課創意小專題：智慧冰箱清倉食譜生成器 • Powered by Gemini Structured JSON & Kawaii UI
+            🍱 電腦課創意小專題：智慧冰箱清倉食譜生成器（強化版）• Powered by Gemini Structured JSON & Kawaii UI
         </div>
     </footer>
 
@@ -508,77 +562,74 @@
             { name: "洋蔥", emoji: "🧅" },
             { name: "起司", emoji: "🧀" },
             { name: "培根", emoji: "🥓" },
-            { name: "花椰菜", emoji: "🥦" },
-            { name: "蘑菇", emoji: "🍄" },
-            { name: "白飯", emoji: "🍚" },
+            { name: "高麗菜", emoji: "🥬" },
+            { name: "嫩豆腐", emoji: "🧊" },
+            { name: "玉米罐頭", emoji: "🌽" },
             { name: "雞胸肉", emoji: "🍗" },
-            { name: "馬鈴薯", emoji: "🥔" }
+            { name: "白飯", emoji: "🍚" }
         ];
 
         const EMOJI_MAP = {
             "雞蛋": "🥚", "蛋": "🥚", "番茄": "🍅", "洋蔥": "🧅", "起司": "🧀",
-            "培根": "🥓", "花椰菜": "🥦", "蘑菇": "🍄", "香菇": "🍄", "白飯": "🍚",
-            "雞胸肉": "🍗", "雞肉": "🍗", "馬鈴薯": "🥔", "高麗菜": "🥬", "豆腐": "🧊",
-            "泡麵": "🍜", "青蔥": "🌱", "玉米": "🌽", "紅蘿蔔": "🥕", "牛奶": "🥛"
+            "乳酪": "🧀", "培根": "🥓", "花椰菜": "🥦", "蘑菇": "🍄", "香菇": "🍄",
+            "白飯": "🍚", "雞胸肉": "🍗", "雞肉": "🍗", "馬鈴薯": "🥔", "高麗菜": "🥬",
+            "豆腐": "🧊", "嫩豆腐": "🧊", "泡麵": "🍜", "青蔥": "🌱", "蔥": "🌱",
+            "玉米": "🌽", "玉米罐頭": "🌽", "紅蘿蔔": "🥕", "牛奶": "🥛", "蒜": "🧄"
         };
 
         const PREFERENCES = [
-            { id: "不限風格", label: "不限風格", emoji: "🍽️" },
-            { id: "15分鐘快手菜", label: "15分鐘快手", emoji: "⚡" },
-            { id: "減脂低卡", label: "減脂低卡", emoji: "🥗" },
-            { id: "學生宿舍省錢料理", label: "學生超省錢", emoji: "🐷" },
-            { id: "重口味下飯", label: "超級下飯", emoji: "🔥" }
+            { id: "家常中式", label: "家常中式", emoji: "🥢" },
+            { id: "日系療癒", label: "日系療癒", emoji: "🍱" },
+            { id: "省時快手", label: "省時快手", emoji: "⚡" },
+            { id: "減脂清爽", label: "減脂清爽", emoji: "🥗" },
+            { id: "異國創意", label: "異國創意", emoji: "🌮" }
         ];
 
-        // 貼紙配色輪替
-        const STICKER_COLORS = [
-            "bg-cheeseYellow",
-            "bg-peachPink",
-            "bg-mintGreen",
-            "bg-skyBlue",
-            "bg-amber-200"
-        ];
+        const STICKER_COLORS = ["bg-cheeseYellow", "bg-peachPink", "bg-mintGreen", "bg-skyBlue", "bg-amber-200"];
+        const STORAGE_KEY = "smart_fridge_saved_recipes_v1";
 
-        // 預設離線 Demo 範本資料（符合完全相同的 JSON Schema）
+        // 離線 Demo 範本（完全符合新版 Schema）
         const FALLBACK_DEMO_RECIPE = {
-            recipeName: "雲朵牽絲起司番茄洋蔥滑蛋燒",
+            title: "雲朵牽絲起司番茄洋蔥滑蛋燒",
             description: "把酸甜多汁的紅番茄與炒得香甜的洋蔥絲，通通包進會牽絲的起司滑蛋裡！一鍋到底免洗一堆碗，是拯救冰箱的療癒系元氣料理～",
-            cuteComment: "這四樣食材根本是冰箱裡的超級好朋友！起司融化牽絲的那一刻真的太幸福啦～(ﾉ>ω<)ﾉ",
-            cookingTime: "12 分鐘",
+            prepTime: "12 分鐘",
             difficulty: "新手零失敗",
-            styleTag: "15分鐘快手菜",
-            nutrition: {
-                calories: 420,
-                proteinGrams: 24,
-                carbsGrams: 16,
-                fatGrams: 28
-            },
-            fridgeIngredients: [
-                { name: "雞蛋", amount: "3 顆" },
-                { name: "番茄", amount: "1 顆（切小丁）" },
-                { name: "洋蔥", amount: "1/4 顆（切細絲）" },
-                { name: "起司", amount: "1 片（或乳酪絲 30g）" }
+            baseServings: 2,
+            ingredients: [
+                { name: "雞蛋", amount: 3, unit: "顆", inFridge: true },
+                { name: "番茄", amount: 1, unit: "顆", inFridge: true },
+                { name: "洋蔥", amount: 0.5, unit: "顆", inFridge: true },
+                { name: "起司片", amount: 2, unit: "片", inFridge: true },
+                { name: "食用油", amount: 1, unit: "大匙", inFridge: false },
+                { name: "鹽巴", amount: 0.5, unit: "小匙", inFridge: false },
+                { name: "黑胡椒粒", amount: 0.5, unit: "小匙", inFridge: false }
             ],
-            seasonings: [
-                { name: "食用油或奶油", amount: "1 大匙" },
-                { name: "鹽巴", amount: "1/3 小匙" },
-                { name: "黑胡椒粒", amount: "少許" },
-                { name: "番茄醬（加分用）", amount: "1 大匙" }
-            ],
+            missingItems: ["番茄醬 1 瓶（加分提味）", "新鮮青蔥 1 把（點綴配色）", "吐司 2 片（搭配著吃超飽）"],
             steps: [
-                "可愛備料時間：把番茄切成一口大小的小丁，洋蔥逆紋切細絲；雞蛋打進大碗裡，加一點鹽巴跟黑胡椒用力打散！",
-                "炒出洋蔥甜味：平底鍋放油開中小火，把洋蔥絲丟進去炒約 2 分鐘，炒到軟軟透明、散發甜甜香氣。",
-                "番茄變身醬汁：倒入番茄丁跟洋蔥一起拌炒 1 分半鐘，炒出紅紅的茄紅素濃郁湯汁。",
-                "倒入蛋液與起司：把炒料鋪平，轉小火淋上金黃蛋液，趁蛋還沒全熟時在中間放上起司！",
-                "蓋蓋子悶出牽絲：蓋上鍋蓋小火悶 1 分鐘讓起司融化，用鍋鏟對折成半月形歐姆蛋，盛盤開動囉！"
+                { stepNumber: 1, instruction: "將番茄切成一口大小的小丁，洋蔥逆紋切細絲；雞蛋打入大碗中加少許鹽巴與黑胡椒打散。", timerSeconds: 0 },
+                { stepNumber: 2, instruction: "平底鍋放油開中小火，倒入洋蔥絲拌炒至軟軟透明、散發甜甜香氣。", timerSeconds: 120 },
+                { stepNumber: 3, instruction: "加入番茄丁與洋蔥一起拌炒，壓出濃郁的紅紅茄紅素湯汁並稍微收乾水分。", timerSeconds: 90 },
+                { stepNumber: 4, instruction: "轉小火淋上金黃蛋液，趁蛋還沒全熟時在中間鋪上起司片，蓋上鍋蓋悶出牽絲！", timerSeconds: 60 },
+                { stepNumber: 5, instruction: "用鍋鏟將歐姆蛋對折成可愛半月形，撒點蔥花與黑胡椒就完成囉～", timerSeconds: 0 }
             ],
-            chefTip: "炒番茄時記得多炒 1 分鐘讓多餘水分收乾一點，再倒蛋液進去，煎出來的蛋皮才會蓬鬆又不會水水的喔！"
+            nutrition: {
+                calories: 480,
+                protein: 28,
+                carbs: 22,
+                fat: 30
+            },
+            chefTips: "炒番茄時記得多炒 1 分鐘讓多餘水分收乾一點，再倒蛋液進去，煎出來的蛋皮才會蓬鬆又不會水水的喔！起司用雙色乳酪絲牽絲效果更棒！",
+            storageTip: "未用完的半顆洋蔥請以保鮮膜緊密包裹，直立放入冷藏蔬果室可保存 5～7 天；切開的番茄放入密封保鮮盒冷藏，建議於 2 天內食用完畢。"
         };
 
         let selectedIngredients = ["雞蛋", "番茄", "洋蔥"];
-        let selectedPreference = "不限風格";
+        let selectedPreference = "省時快手";
         let currentRecipeJson = null;
+        let currentServings = 2;
         let voteCount = 1;
+        let savedRecipes = [];
+        let shoppingCheckedState = {};
+        let stepTimers = {}; // { stepIdx: { total, remaining, intervalId, running } }
 
         function getIngredientEmoji(name) {
             for (const key in EMOJI_MAP) {
@@ -588,44 +639,57 @@
         }
 
         // ==========================================
-        // 2. 初始化與 UI 渲染 (Initialization & UI)
+        // 2. 初始化與 UI 渲染
         // ==========================================
         window.onload = function() {
+            loadSavedRecipesFromStorage();
             renderSelectedTags();
             renderQuickButtons();
             renderPreferenceButtons();
         };
 
-        // 可愛提示氣泡 (取代 alert)
+        // Web Audio API 輕快計時完成提示音
+        function playTimerDingSound() {
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                const ctx = new AudioCtx();
+                const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+                notes.forEach((freq, i) => {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = "triangle";
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + i * 0.12);
+                    gain.gain.setValueAtTime(0.25, ctx.currentTime + i * 0.12);
+                    gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + i * 0.12 + 0.35);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + i * 0.12);
+                    osc.stop(ctx.currentTime + i * 0.12 + 0.35);
+                });
+            } catch (e) {
+                // 忽略瀏覽器未授權音效錯誤
+            }
+        }
+
         function showToast(message, type = "info") {
             const container = document.getElementById("toastContainer");
             const toast = document.createElement("div");
-            
             const styles = {
                 info: "bg-skyBlue text-cocoa",
                 success: "bg-mintGreen text-cocoa",
                 warning: "bg-cheeseYellow text-cocoa",
                 error: "bg-peachPink text-cocoa"
             };
-            const emojis = {
-                info: "💡",
-                success: "🎉",
-                warning: "⚠️",
-                error: "💦"
-            };
+            const emojis = { info: "💡", success: "🎉", warning: "⚠️", error: "💦" };
 
             toast.className = `${styles[type]} kawaii-card-sm px-4 py-3 rounded-2xl text-sm font-black flex items-center space-x-2 transform transition-all duration-300 translate-y-3 opacity-0 pointer-events-auto`;
-            toast.innerHTML = `<span class="text-base">${emojis[type]}</span><span>${message}</span>`;
-            
+            toast.innerHTML = `<span class="text-base">${emojis[type]}</span><span>${escapeHtml(message)}</span>`;
             container.appendChild(toast);
-            requestAnimationFrame(() => {
-                toast.classList.remove("translate-y-3", "opacity-0");
-            });
-
+            requestAnimationFrame(() => toast.classList.remove("translate-y-3", "opacity-0"));
             setTimeout(() => {
                 toast.classList.add("opacity-0", "translate-y-3");
                 setTimeout(() => toast.remove(), 300);
-            }, 3000);
+            }, 3200);
         }
 
         function handleInputKeyPress(event) {
@@ -639,17 +703,14 @@
             const input = document.getElementById("ingredientInput");
             const rawValue = input.value.trim();
             if (!rawValue) return;
-
             const items = rawValue.split(/[,，、\s]+/).map(s => s.trim()).filter(Boolean);
             let addedCount = 0;
-
             items.forEach(item => {
                 if (!selectedIngredients.includes(item)) {
                     selectedIngredients.push(item);
                     addedCount++;
                 }
             });
-
             input.value = "";
             if (addedCount > 0) {
                 renderSelectedTags();
@@ -661,11 +722,8 @@
 
         function toggleIngredient(item) {
             const index = selectedIngredients.indexOf(item);
-            if (index > -1) {
-                selectedIngredients.splice(index, 1);
-            } else {
-                selectedIngredients.push(item);
-            }
+            if (index > -1) selectedIngredients.splice(index, 1);
+            else selectedIngredients.push(item);
             renderSelectedTags();
             renderQuickButtons();
         }
@@ -680,26 +738,19 @@
 
         function renderSelectedTags() {
             const container = document.getElementById("selectedTagsContainer");
-            const badge = document.getElementById("ingredientCountBadge");
-            badge.textContent = `${selectedIngredients.length} 樣食材`;
-
+            document.getElementById("ingredientCountBadge").textContent = `${selectedIngredients.length} 樣食材`;
             if (selectedIngredients.length === 0) {
                 container.innerHTML = `<span class="text-xs font-bold text-amber-800/50 self-center mx-auto py-5">籃子空空的～快從上方輸入或點擊下方貼紙加入食材吧！</span>`;
                 return;
             }
-
             container.innerHTML = selectedIngredients.map((item, idx) => {
                 const bgColor = STICKER_COLORS[idx % STICKER_COLORS.length];
-                const emoji = getIngredientEmoji(item);
                 return `
                     <span class="sticker-pop inline-flex items-center px-3 py-1.5 rounded-2xl text-sm font-black text-cocoa ${bgColor} kawaii-card-sm">
-                        <span class="mr-1.5">${emoji}</span>
+                        <span class="mr-1.5">${getIngredientEmoji(item)}</span>
                         <span>${escapeHtml(item)}</span>
-                        <button onclick="toggleIngredient('${escapeHtml(item)}')" class="ml-2 w-5 h-5 rounded-full bg-white/80 hover:bg-white text-cocoa flex items-center justify-center text-xs font-black border border-cocoa transition" title="移除">
-                            ×
-                        </button>
-                    </span>
-                `;
+                        <button onclick="toggleIngredient('${escapeHtml(item)}')" class="ml-2 w-5 h-5 rounded-full bg-white/80 hover:bg-white text-cocoa flex items-center justify-center text-xs font-black border border-cocoa transition">×</button>
+                    </span>`;
             }).join("");
         }
 
@@ -707,16 +758,13 @@
             const container = document.getElementById("quickIngredientsContainer");
             container.innerHTML = COMMON_INGREDIENTS.map(item => {
                 const isSelected = selectedIngredients.includes(item.name);
-                const btnClass = isSelected 
-                    ? "bg-cheeseYellow text-cocoa opacity-60 scale-95" 
-                    : "bg-creamBg hover:bg-amber-100 text-cocoa";
+                const btnClass = isSelected ? "bg-cheeseYellow text-cocoa opacity-60 scale-95" : "bg-creamBg hover:bg-amber-100 text-cocoa";
                 return `
                     <button onclick="toggleIngredient('${item.name}')" class="kawaii-btn px-3 py-1.5 rounded-2xl text-xs font-black flex items-center space-x-1 ${btnClass}">
                         <span>${item.emoji}</span>
                         <span>${item.name}</span>
                         <span class="text-[10px] ml-0.5">${isSelected ? '✓' : '+'}</span>
-                    </button>
-                `;
+                    </button>`;
             }).join("");
         }
 
@@ -724,15 +772,12 @@
             const container = document.getElementById("preferenceGroup");
             container.innerHTML = PREFERENCES.map(pref => {
                 const isSelected = selectedPreference === pref.id;
-                const btnClass = isSelected
-                    ? "bg-skyBlue text-cocoa"
-                    : "bg-creamBg hover:bg-amber-50 text-cocoa/80";
+                const btnClass = isSelected ? "bg-skyBlue text-cocoa" : "bg-creamBg hover:bg-amber-50 text-cocoa/80";
                 return `
                     <button onclick="selectPreference('${pref.id}')" class="kawaii-btn px-2.5 py-2 rounded-2xl text-xs font-black flex items-center justify-center space-x-1 ${btnClass}">
                         <span>${pref.emoji}</span>
                         <span>${pref.label}</span>
-                    </button>
-                `;
+                    </button>`;
             }).join("");
         }
 
@@ -742,11 +787,11 @@
         }
 
         // ==========================================
-        // 3. 上台互動功能：Demo 與投票計數器
+        // 3. Demo 與投票計數器
         // ==========================================
         function triggerOneClickDemo() {
             selectedIngredients = ["雞蛋", "番茄", "洋蔥", "起司"];
-            selectedPreference = "15分鐘快手菜";
+            selectedPreference = "省時快手";
             renderSelectedTags();
             renderQuickButtons();
             renderPreferenceButtons();
@@ -756,28 +801,25 @@
 
         function voteForRecipe() {
             voteCount++;
-            const countEl = document.getElementById("voteCountNum");
+            document.getElementById("voteCountNum").textContent = voteCount;
             const heartEl = document.getElementById("voteHeartIcon");
-            countEl.textContent = voteCount;
             heartEl.classList.remove("sticker-pop");
-            void heartEl.offsetWidth; // trigger reflow
+            void heartEl.offsetWidth;
             heartEl.classList.add("sticker-pop");
             if (voteCount % 5 === 0) {
-                showToast(`太受歡迎啦！已經累積 ${voteCount} 票想吃這道菜！🎉`, "success");
+                showToast(`太受歡迎啦！已累積 ${voteCount} 票想吃這道菜！🎉`, "success");
             }
         }
 
         // ==========================================
-        // 4. Gemini API 結構化 JSON 生成邏輯
+        // 4. Gemini API 結構化 JSON 生成
         // ==========================================
         async function fetchWithBackoff(url, options, maxRetries = 3) {
             let delay = 1000;
             for (let i = 0; i < maxRetries; i++) {
                 try {
                     const response = await fetch(url, options);
-                    if (!response.ok) {
-                        throw new Error(`HTTP error! status: ${response.status}`);
-                    }
+                    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
                     return await response.json();
                 } catch (error) {
                     if (i === maxRetries - 1) throw error;
@@ -793,107 +835,103 @@
                 return;
             }
 
-            const emptyState = document.getElementById("emptyState");
-            const loadingState = document.getElementById("loadingState");
-            const resultContainer = document.getElementById("recipeResultContainer");
+            clearAllStepTimers();
+            document.getElementById("emptyState").classList.add("hidden");
+            document.getElementById("recipeResultContainer").classList.add("hidden");
+            document.getElementById("loadingState").classList.remove("hidden");
             const generateBtn = document.getElementById("generateBtn");
-
-            emptyState.classList.add("hidden");
-            resultContainer.classList.add("hidden");
-            loadingState.classList.remove("hidden");
             generateBtn.disabled = true;
             generateBtn.classList.add("opacity-60", "cursor-not-allowed");
 
             const isOfflineMode = document.getElementById("offlineModeToggle").checked;
-
             if (isOfflineMode) {
                 setTimeout(() => {
                     const customOfflineData = JSON.parse(JSON.stringify(FALLBACK_DEMO_RECIPE));
                     if (selectedIngredients.join(",") !== "雞蛋,番茄,洋蔥,起司") {
-                        customOfflineData.recipeName = `元氣滿滿！${selectedIngredients.slice(0, 3).join("佐")}特製料理`;
-                        customOfflineData.fridgeIngredients = selectedIngredients.map(ing => ({
-                            name: ing,
-                            amount: "適量（依冰箱現有份量）"
-                        }));
+                        customOfflineData.title = `元氣滿滿！${selectedIngredients.slice(0, 3).join("佐")}特製料理`;
+                        customOfflineData.ingredients = selectedIngredients.map(ing => ({
+                            name: ing, amount: 1, unit: "份", inFridge: true
+                        })).concat([
+                            { name: "食用油", amount: 1, unit: "大匙", inFridge: false },
+                            { name: "鹽巴與胡椒", amount: 0.5, unit: "小匙", inFridge: false }
+                        ]);
                     }
                     renderRecipeResult(customOfflineData, "離線範本模式");
                     resetLoadingUI();
-                }, 850);
+                }, 750);
                 return;
             }
 
-            // 依照指示串接 Gemini API (gemini-2.5-flash) 並要求結構化 JSON
-            const apiKey = ""; 
+            const apiKey = "";
             const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
 
             const systemPrompt = `你是一位超級活潑可愛、充滿元氣的台灣料理小主廚與營養師！
 請根據使用者提供的「現有冰箱食材」與「料理偏好」，設計一道美味、合理且步驟清晰的繁體中文食譜。
-語氣要求：親切、可愛、有活力（可適度使用如「～」、「！」或顏文字，但步驟要清楚好懂）。
-技術要求：必須嚴格遵守指定的 JSON Schema 格式回傳，不要包含任何 Markdown 標記或額外文字。`;
+技術要求：嚴格遵守指定的 JSON Schema 格式回傳，不要包含任何 Markdown 標記或額外文字。
+- ingredients 中的 amount 必須是純數字（如 1、0.5、200），以利前端依人數動態倍數計算。
+- steps 中的 timerSeconds 填寫該步驟建議計時秒數（例如翻炒2分鐘填 120），若無需計時請填 0。`;
 
-            const userQuery = `現有冰箱食材：${selectedIngredients.join("、")}。\n料理風格偏好：${selectedPreference}。\n請幫我生成可愛食譜與營養估算！`;
+            const userQuery = `現有冰箱食材：${selectedIngredients.join("、")}。\n料理風格偏好：${selectedPreference}。\n請幫我生成結構化可愛食譜！`;
 
             const payload = {
                 contents: [{ parts: [{ text: userQuery }] }],
-                systemInstruction: {
-                    parts: [{ text: systemPrompt }]
-                },
+                systemInstruction: { parts: [{ text: systemPrompt }] },
                 generationConfig: {
                     responseMimeType: "application/json",
                     responseSchema: {
                         type: "OBJECT",
                         properties: {
-                            recipeName: { type: "STRING", description: "活潑可愛又吸引人的繁體中文食譜名稱" },
-                            description: { type: "STRING", description: "充滿食慾的一句話食譜介紹" },
-                            cuteComment: { type: "STRING", description: "可愛小廚師對這組食材搭配的元氣評語" },
-                            cookingTime: { type: "STRING", description: "預估烹飪時間，例如：15 分鐘" },
-                            difficulty: { type: "STRING", description: "料理難度，例如：新手零失敗、超簡單" },
-                            styleTag: { type: "STRING", description: "料理風格標籤" },
-                            nutrition: {
-                                type: "OBJECT",
-                                properties: {
-                                    calories: { type: "INTEGER", description: "單人份總熱量 (kcal)" },
-                                    proteinGrams: { type: "INTEGER", description: "蛋白質克數 (g)" },
-                                    carbsGrams: { type: "INTEGER", description: "碳水化合物克數 (g)" },
-                                    fatGrams: { type: "INTEGER", description: "脂肪克數 (g)" }
-                                },
-                                required: ["calories", "proteinGrams", "carbsGrams", "fatGrams"]
-                            },
-                            fridgeIngredients: {
+                            title: { type: "STRING", description: "活潑可愛的食譜名稱" },
+                            description: { type: "STRING", description: "一句話充滿食慾的介紹" },
+                            prepTime: { type: "STRING", description: "預估烹飪時間，例如：15 分鐘" },
+                            difficulty: { type: "STRING", description: "難度，例如：新手零失敗" },
+                            baseServings: { type: "INTEGER", description: "基準人份數，建議為 2" },
+                            ingredients: {
                                 type: "ARRAY",
-                                description: "使用到的冰箱現有食材清單與建議份量",
                                 items: {
                                     type: "OBJECT",
                                     properties: {
                                         name: { type: "STRING" },
-                                        amount: { type: "STRING" }
+                                        amount: { type: "NUMBER" },
+                                        unit: { type: "STRING" },
+                                        inFridge: { type: "BOOLEAN" }
                                     },
-                                    required: ["name", "amount"]
+                                    required: ["name", "amount", "unit", "inFridge"]
                                 }
                             },
-                            seasonings: {
+                            missingItems: {
                                 type: "ARRAY",
-                                description: "需要搭配的基礎調味料清單與份量",
-                                items: {
-                                    type: "OBJECT",
-                                    properties: {
-                                        name: { type: "STRING" },
-                                        amount: { type: "STRING" }
-                                    },
-                                    required: ["name", "amount"]
-                                }
+                                description: "建議採買的缺少食材陣列（含名稱與建議份量）",
+                                items: { type: "STRING" }
                             },
                             steps: {
                                 type: "ARRAY",
-                                description: "詳細的烹飪步驟陣列，每一步清楚說明火候與動作",
-                                items: { type: "STRING" }
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        stepNumber: { type: "INTEGER" },
+                                        instruction: { type: "STRING" },
+                                        timerSeconds: { type: "INTEGER" }
+                                    },
+                                    required: ["stepNumber", "instruction", "timerSeconds"]
+                                }
                             },
-                            chefTip: { type: "STRING", description: "讓這道菜更美味的料理小秘訣" }
+                            nutrition: {
+                                type: "OBJECT",
+                                properties: {
+                                    calories: { type: "INTEGER" },
+                                    protein: { type: "INTEGER" },
+                                    carbs: { type: "INTEGER" },
+                                    fat: { type: "INTEGER" }
+                                },
+                                required: ["calories", "protein", "carbs", "fat"]
+                            },
+                            chefTips: { type: "STRING" },
+                            storageTip: { type: "STRING" }
                         },
                         required: [
-                            "recipeName", "description", "cuteComment", "cookingTime", "difficulty", 
-                            "styleTag", "nutrition", "fridgeIngredients", "seasonings", 
-                            "steps", "chefTip"
+                            "title", "description", "prepTime", "difficulty", "baseServings",
+                            "ingredients", "missingItems", "steps", "nutrition", "chefTips", "storageTip"
                         ]
                     }
                 }
@@ -905,20 +943,17 @@
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(payload)
                 });
-
                 const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
-                if (!rawText) throw new Error("API 回傳內容為空");
-
+                if (!rawText) throw new Error("API 回傳為空");
                 const parsedRecipe = JSON.parse(rawText);
                 renderRecipeResult(parsedRecipe, "Gemini API 即時生成");
-                showToast("叮咚！可愛專屬食譜出爐啦！✨", "success");
+                showToast("叮咚！強化版可愛食譜出爐啦！✨", "success");
             } catch (error) {
                 const fallbackCopy = JSON.parse(JSON.stringify(FALLBACK_DEMO_RECIPE));
                 if (selectedIngredients.join(",") !== "雞蛋,番茄,洋蔥,起司") {
-                    fallbackCopy.recipeName = `元氣滿滿！${selectedIngredients.slice(0, 3).join("佐")}特製料理`;
-                    fallbackCopy.fridgeIngredients = selectedIngredients.map(ing => ({
-                        name: ing,
-                        amount: "適量（依現有食材）"
+                    fallbackCopy.title = `元氣滿滿！${selectedIngredients.slice(0, 3).join("佐")}特製料理`;
+                    fallbackCopy.ingredients = selectedIngredients.map(ing => ({
+                        name: ing, amount: 1, unit: "份", inFridge: true
                     }));
                 }
                 renderRecipeResult(fallbackCopy, "自動備援示範資料");
@@ -929,97 +964,239 @@
         }
 
         function resetLoadingUI() {
-            const loadingState = document.getElementById("loadingState");
-            const resultContainer = document.getElementById("recipeResultContainer");
+            document.getElementById("loadingState").classList.add("hidden");
+            document.getElementById("recipeResultContainer").classList.remove("hidden");
             const generateBtn = document.getElementById("generateBtn");
-
-            loadingState.classList.add("hidden");
-            resultContainer.classList.remove("hidden");
             generateBtn.disabled = false;
             generateBtn.classList.remove("opacity-60", "cursor-not-allowed");
         }
 
         // ==========================================
-        // 5. 渲染可愛食譜卡與能量果汁條 (Render Output)
+        // 5. 渲染食譜卡 + 份量動態縮放 + 計時器 + 購物清單
         // ==========================================
         function renderRecipeResult(data, sourceLabel) {
+            clearAllStepTimers();
             currentRecipeJson = data;
+            currentServings = data.baseServings || 2;
+            shoppingCheckedState = {};
             voteCount = 1;
+
             document.getElementById("voteCountNum").textContent = voteCount;
-
-            document.getElementById("resTitle").textContent = data.recipeName || "AI 元氣清倉料理";
+            document.getElementById("resTitle").textContent = data.title || "AI 元氣清倉料理";
             document.getElementById("resDescription").textContent = data.description || "";
-            document.getElementById("resCuteComment").textContent = data.cuteComment || "這組合看起來超級好吃，快一起動手做做看吧！";
-            document.getElementById("resTimeBadge").textContent = `⏱️ ${data.cookingTime || "15 分鐘"}`;
+            document.getElementById("resTimeBadge").textContent = `⏱️ ${data.prepTime || "15 分鐘"}`;
             document.getElementById("resDifficultyBadge").textContent = `⭐ ${data.difficulty || "新手友善"}`;
-            document.getElementById("resStyleBadge").textContent = `🎨 ${data.styleTag || selectedPreference}`;
+            document.getElementById("resStyleBadge").textContent = `🎨 ${selectedPreference}`;
             document.getElementById("dataSourceBadge").textContent = sourceLabel;
-
-            // 營養能量條
-            const nut = data.nutrition || { calories: 380, proteinGrams: 22, carbsGrams: 30, fatGrams: 16 };
-            document.getElementById("resCalories").textContent = nut.calories;
-            document.getElementById("resProteinText").textContent = `${nut.proteinGrams}g`;
-            document.getElementById("resCarbsText").textContent = `${nut.carbsGrams}g`;
-            document.getElementById("resFatText").textContent = `${nut.fatGrams}g`;
-
-            const totalGrams = Math.max(1, (nut.proteinGrams || 0) + (nut.carbsGrams || 0) + (nut.fatGrams || 0));
-            const pPct = Math.min(100, Math.round((nut.proteinGrams / totalGrams) * 100));
-            const cPct = Math.min(100, Math.round((nut.carbsGrams / totalGrams) * 100));
-            const fPct = Math.min(100, Math.round((nut.fatGrams / totalGrams) * 100));
-
-            setTimeout(() => {
-                document.getElementById("resProteinBar").style.width = `${pPct}%`;
-                document.getElementById("resCarbsBar").style.width = `${cPct}%`;
-                document.getElementById("resFatBar").style.width = `${fPct}%`;
-            }, 100);
-
-            // 冰箱現有食材清單
-            const fridgeListEl = document.getElementById("resFridgeIngredients");
-            fridgeListEl.innerHTML = (data.fridgeIngredients || []).map(item => `
-                <li class="flex items-center justify-between py-2 px-3 rounded-xl bg-emerald-50/70 border border-cocoa/20">
-                    <span class="font-black text-cocoa flex items-center">
-                        <span class="mr-2">${getIngredientEmoji(item.name)}</span>
-                        ${escapeHtml(item.name)}
-                    </span>
-                    <span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-mintGreen text-cocoa border border-cocoa">
-                        ${escapeHtml(item.amount)}
-                    </span>
-                </li>
-            `).join("");
-
-            // 基礎調味料清單
-            const seasoningListEl = document.getElementById("resSeasonings");
-            seasoningListEl.innerHTML = (data.seasonings || []).map(item => `
-                <li class="flex items-center justify-between py-2 px-3 rounded-xl bg-amber-50/70 border border-cocoa/20">
-                    <span class="font-black text-cocoa flex items-center">
-                        <span class="mr-2">✨</span>
-                        ${escapeHtml(item.name)}
-                    </span>
-                    <span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-cheeseYellow text-cocoa border border-cocoa">
-                        ${escapeHtml(item.amount)}
-                    </span>
-                </li>
-            `).join("");
-
-            // 料理步驟卡片 (點擊蓋上「完成啦！✓」可愛印章)
-            const stepsEl = document.getElementById("resStepsContainer");
-            stepsEl.innerHTML = (data.steps || []).map((stepText, idx) => `
-                <div onclick="toggleStepComplete(this)" class="step-card cursor-pointer p-4 rounded-2xl border-[2.5px] border-cocoa bg-creamBg hover:bg-amber-50 transition flex items-center justify-between gap-3 select-none relative overflow-hidden">
-                    <div class="flex items-start space-x-3.5 flex-grow">
-                        <div class="step-badge w-8 h-8 rounded-xl bg-peachPink border-2 border-cocoa text-cocoa font-cute font-bold text-sm flex items-center justify-center shrink-0 mt-0.5 shadow-sm transition">
-                            ${idx + 1}
-                        </div>
-                        <p class="step-text text-sm font-bold text-cocoa leading-relaxed">${escapeHtml(stepText)}</p>
-                    </div>
-                    <!-- 可愛完成印章 -->
-                    <div class="stamp-badge shrink-0 px-2.5 py-1 rounded-xl bg-mintGreen border-2 border-cocoa text-cocoa text-xs font-black shadow-sm">
-                        完成啦！✓
-                    </div>
-                </div>
-            `).join("");
-
-            document.getElementById("resChefTip").textContent = data.chefTip || "火候控制得宜，起鍋前試一下味道會更棒喔！";
+            document.getElementById("resChefTips").textContent = data.chefTips || "起鍋前試一下味道會更棒喔！";
+            document.getElementById("resStorageTip").textContent = data.storageTip || "剩餘食材請密封冷藏並儘快食用完畢。";
             document.getElementById("rawJsonContent").textContent = JSON.stringify(data, null, 2);
+
+            updateFavoriteButtonUI();
+            renderScaledIngredientsAndNutrition();
+            renderShoppingList();
+            renderStepsWithTimers();
+        }
+
+        // 【強化功能 1】人數份量動態調整
+        function changeServings(delta) {
+            if (!currentRecipeJson) return;
+            const nextVal = currentServings + delta;
+            if (nextVal < 1 || nextVal > 6) {
+                showToast("份量支援調整範圍為 1～6 人份喔！", "info");
+                return;
+            }
+            currentServings = nextVal;
+            renderScaledIngredientsAndNutrition();
+        }
+
+        function formatAmount(num) {
+            const rounded = Math.round(num * 10) / 10;
+            return Number.isInteger(rounded) ? rounded.toString() : rounded.toFixed(1);
+        }
+
+        function renderScaledIngredientsAndNutrition() {
+            const base = currentRecipeJson.baseServings || 2;
+            const ratio = currentServings / base;
+
+            document.getElementById("currentServingsDisplay").textContent = currentServings;
+            document.getElementById("nutServingsLabel").textContent = `${currentServings} 人份`;
+
+            // 營養素按比例重算
+            const nut = currentRecipeJson.nutrition || { calories: 400, protein: 20, carbs: 30, fat: 15 };
+            const cal = Math.round(nut.calories * ratio);
+            const pro = Math.round(nut.protein * ratio);
+            const carb = Math.round(nut.carbs * ratio);
+            const fat = Math.round(nut.fat * ratio);
+
+            document.getElementById("resCalories").textContent = cal;
+            document.getElementById("resProteinText").textContent = `${pro}g`;
+            document.getElementById("resCarbsText").textContent = `${carb}g`;
+            document.getElementById("resFatText").textContent = `${fat}g`;
+
+            const total = Math.max(1, pro + carb + fat);
+            setTimeout(() => {
+                document.getElementById("resProteinBar").style.width = `${Math.min(100, Math.round((pro / total) * 100))}%`;
+                document.getElementById("resCarbsBar").style.width = `${Math.min(100, Math.round((carb / total) * 100))}%`;
+                document.getElementById("resFatBar").style.width = `${Math.min(100, Math.round((fat / total) * 100))}%`;
+            }, 60);
+
+            // 食材用量按比例重算
+            const listEl = document.getElementById("resIngredientsList");
+            listEl.innerHTML = (currentRecipeJson.ingredients || []).map(item => {
+                const scaled = formatAmount((Number(item.amount) || 1) * ratio);
+                const badgeClass = item.inFridge ? "bg-mintGreen text-cocoa" : "bg-cheeseYellow text-cocoa";
+                const tagText = item.inFridge ? "冰箱有" : "調味/常備";
+                return `
+                    <li class="flex items-center justify-between py-2 px-3 rounded-xl ${item.inFridge ? 'bg-emerald-50/70' : 'bg-amber-50/70'} border border-cocoa/20">
+                        <span class="font-black text-cocoa flex items-center">
+                            <span class="mr-2">${getIngredientEmoji(item.name)}</span>
+                            <span>${escapeHtml(item.name)}</span>
+                            <span class="ml-2 text-[10px] font-bold px-1.5 py-0.2 rounded-md border border-cocoa/40 bg-white/80">${tagText}</span>
+                        </span>
+                        <span class="text-xs font-black px-2.5 py-0.5 rounded-full ${badgeClass} border border-cocoa shrink-0">
+                            ${scaled} ${escapeHtml(item.unit)}
+                        </span>
+                    </li>`;
+            }).join("");
+        }
+
+        // 【強化功能 3】缺少食材購物清單
+        function renderShoppingList() {
+            const listEl = document.getElementById("resShoppingList");
+            const items = currentRecipeJson.missingItems || [];
+            if (items.length === 0) {
+                listEl.innerHTML = `<li class="text-xs font-bold text-emerald-700 bg-emerald-50 p-3 rounded-xl border border-cocoa/20 text-center">太棒了！家裡食材通通都齊全囉 🎉</li>`;
+                return;
+            }
+            listEl.innerHTML = items.map((item, idx) => {
+                const isChecked = !!shoppingCheckedState[idx];
+                return `
+                    <li>
+                        <label class="flex items-center space-x-2.5 py-2 px-3 rounded-xl bg-rose-50/60 hover:bg-rose-50 border border-cocoa/20 cursor-pointer select-none transition">
+                            <input type="checkbox" ${isChecked ? 'checked' : ''} onchange="toggleShoppingItem(${idx})" class="w-4 h-4 accent-rose-500 rounded cursor-pointer">
+                            <span class="text-xs sm:text-sm font-black ${isChecked ? 'line-through text-stone-400' : 'text-cocoa'}">${escapeHtml(item)}</span>
+                        </label>
+                    </li>`;
+            }).join("");
+        }
+
+        function toggleShoppingItem(idx) {
+            shoppingCheckedState[idx] = !shoppingCheckedState[idx];
+            renderShoppingList();
+        }
+
+        function copyShoppingList() {
+            if (!currentRecipeJson) return;
+            const items = currentRecipeJson.missingItems || [];
+            if (items.length === 0) {
+                showToast("目前沒有需要採買的缺少食材喔！", "info");
+                return;
+            }
+            const lines = [`🛒【${currentRecipeJson.title}】採買清單（${currentServings}人份）：`];
+            items.forEach((item, idx) => {
+                lines.push(`${shoppingCheckedState[idx] ? '☑' : '☐'} ${item}`);
+            });
+            lines.push("— 由「智慧冰箱清倉食譜生成器」產生 🍳");
+            copyTextToClipboard(lines.join("\n"), "已複製 LINE 專用採買清單！📋");
+        }
+
+        // 【強化功能 2】步驟倒數計時器
+        function formatTimeMMSS(seconds) {
+            const m = Math.floor(seconds / 60).toString().padStart(2, "0");
+            const s = (seconds % 60).toString().padStart(2, "0");
+            return `${m}:${s}`;
+        }
+
+        function renderStepsWithTimers() {
+            const container = document.getElementById("resStepsContainer");
+            const steps = currentRecipeJson.steps || [];
+
+            container.innerHTML = steps.map((step, idx) => {
+                const sec = Number(step.timerSeconds) || 0;
+                if (sec > 0) {
+                    stepTimers[idx] = { total: sec, remaining: sec, intervalId: null, running: false };
+                }
+                const timerHtml = sec > 0 ? `
+                    <div class="mt-2.5 flex flex-wrap items-center gap-2" onclick="event.stopPropagation()">
+                        <button id="timerToggleBtn-${idx}" onclick="toggleStepTimer(${idx})" class="kawaii-btn inline-flex items-center px-3 py-1 rounded-xl bg-cheeseYellow hover:bg-amber-300 text-cocoa text-xs font-black">
+                            <span>⏱️ 開始計時 (<span id="timerDisplay-${idx}" class="font-cute">${formatTimeMMSS(sec)}</span>)</span>
+                        </button>
+                        <button onclick="resetStepTimer(${idx})" class="kawaii-btn inline-flex items-center px-2.5 py-1 rounded-xl bg-white hover:bg-stone-100 text-cocoa text-[11px] font-black">
+                            ↺ 重設
+                        </button>
+                    </div>` : "";
+
+                return `
+                    <div onclick="toggleStepComplete(this)" class="step-card cursor-pointer p-4 rounded-2xl border-[2.5px] border-cocoa bg-creamBg hover:bg-amber-50 transition flex items-start justify-between gap-3 select-none relative overflow-hidden">
+                        <div class="flex items-start space-x-3.5 flex-grow">
+                            <div class="step-badge w-8 h-8 rounded-xl bg-peachPink border-2 border-cocoa text-cocoa font-cute font-bold text-sm flex items-center justify-center shrink-0 mt-0.5 shadow-sm transition">
+                                ${step.stepNumber || idx + 1}
+                            </div>
+                            <div class="flex-grow">
+                                <p class="step-text text-sm font-bold text-cocoa leading-relaxed">${escapeHtml(step.instruction)}</p>
+                                ${timerHtml}
+                            </div>
+                        </div>
+                        <div class="stamp-badge shrink-0 px-2.5 py-1 rounded-xl bg-mintGreen border-2 border-cocoa text-cocoa text-xs font-black shadow-sm self-center">
+                            完成啦！✓
+                        </div>
+                    </div>`;
+            }).join("");
+        }
+
+        function toggleStepTimer(idx) {
+            const t = stepTimers[idx];
+            if (!t) return;
+            const btn = document.getElementById(`timerToggleBtn-${idx}`);
+
+            if (t.running) {
+                clearInterval(t.intervalId);
+                t.running = false;
+                btn.classList.remove("bg-peachPink");
+                btn.classList.add("bg-cheeseYellow");
+                btn.innerHTML = `<span>▶️ 繼續計時 (<span id="timerDisplay-${idx}" class="font-cute">${formatTimeMMSS(t.remaining)}</span>)</span>`;
+            } else {
+                if (t.remaining <= 0) t.remaining = t.total;
+                t.running = true;
+                btn.classList.remove("bg-cheeseYellow");
+                btn.classList.add("bg-peachPink");
+                btn.innerHTML = `<span>⏸️ 暫停計時 (<span id="timerDisplay-${idx}" class="font-cute">${formatTimeMMSS(t.remaining)}</span>)</span>`;
+
+                t.intervalId = setInterval(() => {
+                    t.remaining--;
+                    const disp = document.getElementById(`timerDisplay-${idx}`);
+                    if (disp) disp.textContent = formatTimeMMSS(Math.max(0, t.remaining));
+                    if (t.remaining <= 0) {
+                        clearInterval(t.intervalId);
+                        t.running = false;
+                        playTimerDingSound();
+                        showToast(`步驟 ${idx + 1} 計時時間到囉！快來看看鍋子～🔔`, "success");
+                        btn.classList.remove("bg-peachPink");
+                        btn.classList.add("bg-mintGreen");
+                        btn.innerHTML = `<span>✅ 時間到！(<span id="timerDisplay-${idx}" class="font-cute">00:00</span>)</span>`;
+                    }
+                }, 1000);
+            }
+        }
+
+        function resetStepTimer(idx) {
+            const t = stepTimers[idx];
+            if (!t) return;
+            clearInterval(t.intervalId);
+            t.running = false;
+            t.remaining = t.total;
+            const btn = document.getElementById(`timerToggleBtn-${idx}`);
+            if (btn) {
+                btn.classList.remove("bg-peachPink", "bg-mintGreen");
+                btn.classList.add("bg-cheeseYellow");
+                btn.innerHTML = `<span>⏱️ 開始計時 (<span id="timerDisplay-${idx}" class="font-cute">${formatTimeMMSS(t.total)}</span>)</span>`;
+            }
+        }
+
+        function clearAllStepTimers() {
+            Object.values(stepTimers).forEach(t => { if (t.intervalId) clearInterval(t.intervalId); });
+            stepTimers = {};
         }
 
         function toggleStepComplete(cardElement) {
@@ -1035,25 +1212,155 @@
         }
 
         // ==========================================
-        // 6. 技術亮點：JSON 檢視與複製工具
+        // 6. 【強化功能 4】我的收藏食譜本 (localStorage)
+        // ==========================================
+        function loadSavedRecipesFromStorage() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                savedRecipes = raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                savedRecipes = [];
+            }
+            updateCookbookBadge();
+        }
+
+        function saveRecipesToStorage() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(savedRecipes));
+            } catch (e) {
+                showToast("瀏覽器儲存空間不足，無法收藏～", "error");
+            }
+            updateCookbookBadge();
+        }
+
+        function updateCookbookBadge() {
+            document.getElementById("cookbookBadgeCount").textContent = savedRecipes.length;
+        }
+
+        function isCurrentRecipeSaved() {
+            if (!currentRecipeJson) return false;
+            return savedRecipes.some(r => r.title === currentRecipeJson.title);
+        }
+
+        function updateFavoriteButtonUI() {
+            const btn = document.getElementById("favoriteBtn");
+            const icon = document.getElementById("favStarIcon");
+            const text = document.getElementById("favBtnText");
+            if (isCurrentRecipeSaved()) {
+                btn.classList.remove("bg-amber-50");
+                btn.classList.add("bg-cheeseYellow");
+                icon.textContent = "★";
+                text.textContent = "已收藏";
+            } else {
+                btn.classList.remove("bg-cheeseYellow");
+                btn.classList.add("bg-amber-50");
+                icon.textContent = "☆";
+                text.textContent = "收藏食譜";
+            }
+        }
+
+        function toggleFavoriteCurrentRecipe() {
+            if (!currentRecipeJson) return;
+            const existingIdx = savedRecipes.findIndex(r => r.title === currentRecipeJson.title);
+            if (existingIdx > -1) {
+                savedRecipes.splice(existingIdx, 1);
+                showToast("已從「我的食譜本」移除", "info");
+            } else {
+                savedRecipes.unshift(JSON.parse(JSON.stringify(currentRecipeJson)));
+                showToast("已收藏進「我的食譜本」囉！⭐", "success");
+            }
+            saveRecipesToStorage();
+            updateFavoriteButtonUI();
+        }
+
+        function openCookbookDrawer() {
+            renderCookbookDrawerList();
+            const backdrop = document.getElementById("cookbookBackdrop");
+            const drawer = document.getElementById("cookbookDrawer");
+            backdrop.classList.remove("hidden");
+            requestAnimationFrame(() => {
+                backdrop.classList.remove("opacity-0");
+                drawer.classList.remove("translate-x-full");
+            });
+        }
+
+        function closeCookbookDrawer() {
+            const backdrop = document.getElementById("cookbookBackdrop");
+            const drawer = document.getElementById("cookbookDrawer");
+            backdrop.classList.add("opacity-0");
+            drawer.classList.add("translate-x-full");
+            setTimeout(() => backdrop.classList.add("hidden"), 280);
+        }
+
+        function renderCookbookDrawerList() {
+            const container = document.getElementById("savedRecipesList");
+            if (savedRecipes.length === 0) {
+                container.innerHTML = `
+                    <div class="text-center py-12 px-4">
+                        <div class="text-5xl mb-3">📭</div>
+                        <p class="text-sm font-black text-cocoa mb-1">食譜本還是空的喔！</p>
+                        <p class="text-xs font-bold text-amber-900/70">點擊食譜卡片右上角的「☆ 收藏食譜」，就能把喜歡的料理收進這裡～</p>
+                    </div>`;
+                return;
+            }
+            container.innerHTML = savedRecipes.map((rec, idx) => `
+                <div class="bg-white rounded-2xl p-4 kawaii-card-sm space-y-2.5">
+                    <div class="flex items-start justify-between gap-2">
+                        <h3 class="text-sm font-black text-cocoa leading-snug">${escapeHtml(rec.title)}</h3>
+                        <button onclick="deleteSavedRecipe(${idx})" class="text-rose-500 hover:text-rose-700 text-xs font-black shrink-0 px-1.5 py-0.5 rounded-lg hover:bg-rose-50" title="刪除">
+                            🗑️
+                        </button>
+                    </div>
+                    <div class="flex items-center gap-2 text-[11px] font-bold text-amber-900/80">
+                        <span class="px-2 py-0.5 bg-cheeseYellow/60 rounded-full border border-cocoa/30">⏱️ ${escapeHtml(rec.prepTime || "15 分鐘")}</span>
+                        <span class="px-2 py-0.5 bg-skyBlue/40 rounded-full border border-cocoa/30">🔥 ${rec.nutrition?.calories || 0} kcal</span>
+                    </div>
+                    <button onclick="loadSavedRecipe(${idx})" class="kawaii-btn w-full py-1.5 rounded-xl bg-mintGreen hover:bg-emerald-300 text-cocoa text-xs font-black">
+                        重新打開這道食譜 ✨
+                    </button>
+                </div>`).join("");
+        }
+
+        function loadSavedRecipe(idx) {
+            const rec = savedRecipes[idx];
+            if (!rec) return;
+            document.getElementById("emptyState").classList.add("hidden");
+            document.getElementById("loadingState").classList.add("hidden");
+            document.getElementById("recipeResultContainer").classList.remove("hidden");
+            renderRecipeResult(JSON.parse(JSON.stringify(rec)), "我的收藏食譜本");
+            closeCookbookDrawer();
+            showToast(`已重新載入「${rec.title}」！`, "success");
+        }
+
+        function deleteSavedRecipe(idx) {
+            savedRecipes.splice(idx, 1);
+            saveRecipesToStorage();
+            renderCookbookDrawerList();
+            updateFavoriteButtonUI();
+            showToast("已刪除這道收藏食譜", "info");
+        }
+
+        // ==========================================
+        // 7. JSON 檢視與通用複製工具
         // ==========================================
         function toggleJsonViewer() {
-            const panel = document.getElementById("jsonViewerPanel");
-            const chevron = document.getElementById("jsonChevron");
-            panel.classList.toggle("hidden");
-            chevron.classList.toggle("rotate-180");
+            document.getElementById("jsonViewerPanel").classList.toggle("hidden");
+            document.getElementById("jsonChevron").classList.toggle("rotate-180");
         }
 
         function copyRawJson() {
             if (!currentRecipeJson) return;
-            const jsonStr = JSON.stringify(currentRecipeJson, null, 2);
+            copyTextToClipboard(JSON.stringify(currentRecipeJson, null, 2), "已經把結構化 JSON 複製好囉！📋");
+        }
+
+        function copyTextToClipboard(text, successMsg) {
             const textarea = document.createElement("textarea");
-            textarea.value = jsonStr;
+            textarea.value = text;
             document.body.appendChild(textarea);
             textarea.select();
             try {
                 document.execCommand("copy");
-                showToast("已經把結構化 JSON 複製好囉！📋", "success");
+                showToast(successMsg, "success");
             } catch (err) {
                 showToast("複製失敗，請手動選取複製～", "error");
             }

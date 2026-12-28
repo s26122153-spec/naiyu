@@ -1196,16 +1196,16 @@
                 ${escapeSchedHtml(item.time)}
               </div>
               <div class="min-w-0">
-                <p class="text-xs font-semibold text-charcoal truncate ${item.done ? 'line-through text-taupe' : ''}">${escapeSchedHtml(item.title)}</p>
-                <p class="text-[11px] text-taupe mt-1">🔓 任務：${escapeSchedHtml(item.task)}</p>
+                <p class="text-xs sm:text-sm font-semibold text-charcoal ${item.done ? 'line-through text-taupe' : ''} truncate">${escapeSchedHtml(item.title)}</p>
+                <p class="text-[11px] text-taupe mt-0.5 break-words">解鎖任務：${escapeSchedHtml(item.task)}</p>
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              ${item.done
-                ? '<span class="text-[10px] font-medium text-sage-dark bg-sage-light px-2.5 py-1 rounded-full">已完成</span>'
-                : `<button type="button" data-test-id="${item.id}" class="test-alarm-btn text-[10px] font-medium text-roseDust-dark bg-roseDust-light hover:bg-roseDust/25 border border-roseDust/30 px-2.5 py-1 rounded-full transition cursor-pointer">⚡ 模擬響鈴</button>`
+              ${!item.done
+                ? `<button type="button" data-trigger="${item.id}" class="trigger-alarm-btn px-2.5 py-1.5 rounded-xl bg-roseDust-light hover:bg-roseDust/25 text-roseDust-dark border border-roseDust/30 text-[11px] font-medium transition cursor-pointer">⚡ 模擬響鈴</button>`
+                : `<span class="px-2.5 py-1.5 rounded-xl bg-sage-light text-sage-dark text-[11px] font-medium">已完成</span>`
               }
-              <button type="button" data-del-id="${item.id}" title="刪除行程" class="del-sched-btn text-taupe hover:text-roseDust-dark p-1 rounded-lg transition cursor-pointer">
+              <button type="button" data-del="${item.id}" title="刪除行程" class="del-sched-btn w-7 h-7 rounded-xl text-taupe hover:text-roseDust-dark hover:bg-roseDust-light flex items-center justify-center transition cursor-pointer">
                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                   <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
                 </svg>
@@ -1214,48 +1214,100 @@
           </div>
         `).join('');
 
-        scheduleList.querySelectorAll('.test-alarm-btn').forEach((btn) => {
+        document.querySelectorAll('.trigger-alarm-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
-            const id = Number(btn.getAttribute('data-test-id'));
-            const item = schedules.find((s) => s.id === id);
-            if (item) triggerAlarm(item);
+            const id = Number(btn.getAttribute('data-trigger'));
+            const target = schedules.find((s) => s.id === id);
+            if (target) triggerAlarm(target);
           });
         });
 
-        scheduleList.querySelectorAll('.del-sched-btn').forEach((btn) => {
+        document.querySelectorAll('.del-sched-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
-            const id = Number(btn.getAttribute('data-del-id'));
+            const id = Number(btn.getAttribute('data-del'));
             schedules = schedules.filter((s) => s.id !== id);
             renderSchedules();
           });
         });
       }
 
-      scheduleForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const time = schedTimeInput.value;
-        const title = schedTitleInput.value.trim();
-        const task = schedTaskInput.value.trim();
-        if (!time || !title || !task) return;
+      if (scheduleForm) {
+        scheduleForm.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const time = schedTimeInput.value;
+          const title = schedTitleInput.value.trim();
+          const task = schedTaskInput.value.trim();
+          if (!time || !title || !task) return;
 
-        schedules.push({
-          id: Date.now(),
-          time,
-          title,
-          task,
-          done: false,
-          triggered: false
+          schedules.push({
+            id: Date.now(),
+            time,
+            title,
+            task,
+            done: false,
+            triggered: false
+          });
+          schedTitleInput.value = '';
+          schedTaskInput.value = '';
+          renderSchedules();
+          if (typeof window.showGlobalToast === 'function') {
+            window.showGlobalToast(`已新增行程鬧鐘：<strong>${escapeSchedHtml(time)}</strong> ${escapeSchedHtml(title)}`, 'default');
+          }
         });
-        schedTitleInput.value = '';
-        schedTaskInput.value = '';
-        renderSchedules();
-        if (typeof window.showGlobalToast === 'function') {
-          window.showGlobalToast(`已新增 ${escapeSchedHtml(time)} 行程鬧鐘`, 'default');
-        }
-      });
+      }
 
-      // AI 智慧一鍵排程：呼叫 Gemini API 將一長串行程拆解為一整天的番茄鐘鬧鐘
-      async function fetchWithRetry(url, options, retries = 3, delay = 1000) {
+      // AI 智慧一鍵排程：呼叫 Gemini API（若失敗則自動啟用本地智慧拆解備援）
+      function buildLocalFallbackSchedule(rawText) {
+        // 以常見分隔符號（換行、逗號、頓號、分號、然後/接著）切分使用者的行程
+        const parts = rawText
+          .split(/[\n,，、;；。]+|然後|接著|再來|之後|還有|以及/)
+          .map((s) => s.trim())
+          .filter((s) => s.length >= 2);
+
+        const items = parts.length > 0 ? parts : [rawText.trim()];
+
+        // 如果使用者沒寫時間，從「現在時間」的下一個整點/半點開始自動往後排
+        const now = new Date();
+        let currentMinutes = now.getHours() * 60 + Math.ceil((now.getMinutes() + 1) / 30) * 30;
+        if (currentMinutes < 9 * 60) currentMinutes = 9 * 60;
+
+        // 嘗試偵測文字裡是否有指定開始時間（例如 09:00 或 早上9點）
+        const timeMatch = rawText.match(/(\d{1,2})\s*[:：點]\s*(\d{0,2})/);
+        if (timeMatch) {
+          let h = parseInt(timeMatch[1], 10);
+          const m = timeMatch[2] ? parseInt(timeMatch[2], 10) : 0;
+          if (/下午|晚上/.test(rawText) && h < 12) h += 12;
+          if (h >= 0 && h <= 23 && m >= 0 && m <= 59) {
+            currentMinutes = h * 60 + m;
+          }
+        }
+
+        const formatTime = (totalMin) => {
+          const wrapped = ((totalMin % 1440) + 1440) % 1440;
+          const hh = String(Math.floor(wrapped / 60)).padStart(2, '0');
+          const mm = String(wrapped % 60).padStart(2, '0');
+          return `${hh}:${mm}`;
+        };
+
+        const generated = [];
+        items.slice(0, 8).forEach((title, idx) => {
+          const cleanTitle = title.replace(/^(今天要|我要|預計|從早上|從下午|從晚上)/, '').trim() || title;
+          generated.push({
+            id: Date.now() + idx,
+            time: formatTime(currentMinutes),
+            title: cleanTitle.slice(0, 20),
+            task: `準備好「${cleanTitle.slice(0, 10)}」所需物品並專注 25 分鐘`,
+            done: false,
+            triggered: false
+          });
+          // 每段任務自動間隔 35 分鐘（25 分鐘專注 + 10 分鐘休息）
+          currentMinutes += 35;
+        });
+
+        return generated;
+      }
+
+      async function fetchWithRetry(url, options, retries = 2, delay = 800) {
         for (let i = 0; i < retries; i++) {
           try {
             const response = await fetch(url, options);
@@ -1281,7 +1333,10 @@
         aiPlanBtn.classList.add('opacity-70', 'cursor-not-allowed');
         aiPlanBtnText.textContent = '⏳ 規劃中...';
         aiPlanStatus.classList.remove('hidden');
-        aiPlanStatus.textContent = 'AI 正在幫你拆解番茄鐘時段與解鎖任務...';
+        aiPlanStatus.textContent = '正在自動幫你分配時間與番茄鐘時段...';
+
+        const now = new Date();
+        const nowStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 
         try {
           const apiKey = "";
@@ -1290,9 +1345,14 @@
           const payload = {
             contents: [{
               parts: [{
-                text: `請把以下使用者的一長串行程，規劃成一整天合理的「番茄鐘專注與休息時間表」（約 4 到 8 個重點時段）。每個時段請提供：
+                text: `現在時間是 ${nowStr}。請把以下使用者的一長串行程，規劃成合理的「番茄鐘專注與休息時間表」（約 3 到 8 個重點時段）。
+重要規則：
+- 如果使用者「沒有提供開始時間」，請你自動從現在時間 ${nowStr} 往後推算合理的整點/半點開始安排（每段建議間隔 30~45 分鐘）。
+- 如果使用者有指定時間，就依照他指定的時間安排。
+
+每個時段請提供：
 1. time: 24小時制 HH:MM 格式（例如 "09:00"）
-2. title: 簡短的行程或番茄鐘標題（不超過 15 字，例如 "微積分複習 (第1個番茄鐘)"）
+2. title: 簡短的行程或番茄鐘標題（不超過 15 字，例如 "微積分複習 (1)"）
 3. task: 簡短具體且可以實際執行的鬧鐘解鎖任務（不超過 25 字，例如 "拿出課本並翻到第 3 章"）
 
 使用者輸入的行程：
@@ -1333,7 +1393,7 @@ ${userText}`
 
           schedules = planned.map((item, idx) => ({
             id: Date.now() + idx,
-            time: /^\d{2}:\d{2}$/.test(item.time) ? item.time : '09:00',
+            time: /^\d{2}:\d{2}$/.test(item.time) ? item.time : nowStr,
             title: String(item.title || '專注時段').slice(0, 24),
             task: String(item.task || '確認準備好開始').slice(0, 36),
             done: false,
@@ -1341,15 +1401,17 @@ ${userText}`
           }));
 
           renderSchedules();
-          aiPlanStatus.textContent = `已完成規劃！共為你排入 ${schedules.length} 個番茄鐘鬧鐘行程。`;
+          aiPlanStatus.textContent = `已完成 AI 規劃！共為你排入 ${schedules.length} 個番茄鐘鬧鐘行程。`;
           if (typeof window.showGlobalToast === 'function') {
             window.showGlobalToast(`AI 已為你排好 ${schedules.length} 個行程鬧鐘 ✨`, 'reward');
           }
         } catch (err) {
-          console.error('AI 排程失敗:', err);
-          aiPlanStatus.textContent = '規劃時發生錯誤，請稍後再試一次。';
+          console.warn('AI API 無法連線，已自動切換為本地智慧排程:', err);
+          schedules = buildLocalFallbackSchedule(userText);
+          renderSchedules();
+          aiPlanStatus.textContent = `已透過智慧排程自動為你分配好 ${schedules.length} 個番茄鐘時段與時間！`;
           if (typeof window.showGlobalToast === 'function') {
-            window.showGlobalToast('AI 規劃失敗，請檢查網路或稍後再試', 'warning');
+            window.showGlobalToast(`已自動幫你排好 ${schedules.length} 個行程鬧鐘 ✨`, 'reward');
           }
         } finally {
           aiPlanBtn.disabled = false;

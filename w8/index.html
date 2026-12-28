@@ -412,7 +412,7 @@
 
         <!-- 鬧鐘音量測試提示列 -->
         <div class="flex items-center justify-between gap-2 text-[11px] text-taupe px-1">
-          <span>💡 提示：瀏覽器需要你先點擊一次頁面才能自動響鈴，上台 Demo 前可先按右側按鈕測試音量。</span>
+          <span>💡 手機提醒：請確認<strong>側邊靜音開關已關閉</strong>並調高媒體音量，再按右側測試。</span>
           <button
             id="testSoundBtn"
             type="button"
@@ -539,6 +539,9 @@
     let unsubscribeMembers = null;
     let unsubscribeCheers = null;
     let lastCheerTimestamp = Date.now();
+    let localChannel = null;
+    let localMembersMap = new Map();
+    let localHeartbeatTimer = null;
 
     function escapeHtmlSafe(str) {
       return String(str)
@@ -559,12 +562,169 @@
       return '<span class="inline-flex items-center gap-1 text-[10px] font-medium text-taupe bg-sand-light border border-stoneBorder px-2.5 py-0.5 rounded-full">待機中</span>';
     }
 
+    function renderMembersUI(members, myUid) {
+      onlineCountBadge.textContent = `${members.length} 人在線`;
+      if (members.length === 0) {
+        roomMembersList.innerHTML = '<div class="text-center py-6 text-xs text-taupe">目前只有你在這裡，開一個新分頁或分享房號吧！</div>';
+        return;
+      }
+      roomMembersList.innerHTML = members.map((m) => {
+        const isMe = m.uid === myUid;
+        return `
+          <div class="flex items-center justify-between gap-2 bg-linen/80 border ${isMe ? 'border-sage/40' : 'border-stoneBorder/70'} rounded-2xl px-4 py-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-8 h-8 rounded-full ${isMe ? 'bg-sage text-white' : 'bg-mist-light text-mist-dark'} flex items-center justify-center text-xs font-bold shrink-0">
+                ${escapeHtmlSafe((m.nickname || '?').slice(0, 1))}
+              </div>
+              <div class="min-w-0">
+                <p class="text-xs font-medium text-charcoal truncate">${escapeHtmlSafe(m.nickname)}${isMe ? ' <span class="text-[10px] text-taupe">(你)</span>' : ''}</p>
+                <p class="text-[10px] text-taupe tabular-nums">今日完成 ${Number(m.completedCount) || 0} 次</p>
+              </div>
+            </div>
+            ${getStatusBadge(m.status, m.mode)}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 離線/本地多分頁即時連動模式（使用 BroadcastChannel，開兩個分頁就能即時 Demo）
+    function initLocalBroadcastSync() {
+      const myUid = 'local_' + Math.random().toString(36).slice(2, 8);
+      const defaultName = '夥伴-' + myUid.slice(-4).toUpperCase();
+      window.CoStudySync.userId = myUid;
+      window.CoStudySync.isReady = true;
+      window.CoStudySync.nickname = defaultName;
+      friendNicknameInput.value = defaultName;
+      roomCodeInput.value = window.CoStudySync.roomCode;
+
+      if (typeof BroadcastChannel !== 'undefined') {
+        localChannel = new BroadcastChannel('costudy_pomodoro_sync');
+      }
+
+      const renderLocalRoom = () => {
+        const safeRoom = window.CoStudySync.roomCode || 'STUDY1';
+        const activeThreshold = Date.now() - 15000;
+        const members = [];
+        for (const [uid, data] of localMembersMap.entries()) {
+          if (data.updatedAt < activeThreshold) {
+            localMembersMap.delete(uid);
+          } else if (data.roomCode === safeRoom) {
+            members.push(data);
+          }
+        }
+        members.sort((a, b) => (b.uid === myUid ? 1 : 0) - (a.uid === myUid ? 1 : 0) || (b.updatedAt || 0) - (a.updatedAt || 0));
+        renderMembersUI(members, myUid);
+      };
+
+      const broadcastMyState = (status = 'idle', mode = 'focus', completedCount = 0) => {
+        const safeRoom = (window.CoStudySync.roomCode || 'STUDY1').toUpperCase();
+        const me = {
+          uid: myUid,
+          roomCode: safeRoom,
+          nickname: window.CoStudySync.nickname || defaultName,
+          status,
+          mode,
+          completedCount: Number(completedCount) || 0,
+          updatedAt: Date.now()
+        };
+        localMembersMap.set(myUid, me);
+        if (localChannel) {
+          localChannel.postMessage({ type: 'STATUS', payload: me });
+        }
+        renderLocalRoom();
+      };
+
+      const sendLocalCheer = (message) => {
+        const safeRoom = (window.CoStudySync.roomCode || 'STUDY1').toUpperCase();
+        const payload = {
+          roomCode: safeRoom,
+          senderUid: myUid,
+          senderName: window.CoStudySync.nickname || defaultName,
+          message,
+          createdAt: Date.now()
+        };
+        if (localChannel) {
+          localChannel.postMessage({ type: 'CHEER', payload });
+        }
+      };
+
+      window.CoStudySync.updateStatus = async (status, mode, completedCount) => {
+        broadcastMyState(status, mode, completedCount);
+      };
+      window.CoStudySync.sendCheer = async (message) => {
+        sendLocalCheer(message);
+      };
+
+      if (localChannel) {
+        localChannel.onmessage = (event) => {
+          const msg = event.data;
+          if (!msg) return;
+          if (msg.type === 'STATUS' && msg.payload && msg.payload.uid !== myUid) {
+            localMembersMap.set(msg.payload.uid, msg.payload);
+            renderLocalRoom();
+          } else if (msg.type === 'CHEER' && msg.payload && msg.payload.senderUid !== myUid) {
+            if (msg.payload.roomCode === window.CoStudySync.roomCode) {
+              if (typeof window.showGlobalToast === 'function') {
+                window.showGlobalToast(`<strong>${escapeHtmlSafe(msg.payload.senderName)}</strong>：${escapeHtmlSafe(msg.payload.message)}`, 'reward');
+              }
+            }
+          } else if (msg.type === 'PING' && msg.roomCode === window.CoStudySync.roomCode) {
+            if (typeof window.triggerStatusSync === 'function') {
+              window.triggerStatusSync();
+            }
+          }
+        };
+      }
+
+      const subscribeLocalRoom = (targetRoom) => {
+        const safeRoom = (targetRoom || 'STUDY1').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 10) || 'STUDY1';
+        window.CoStudySync.roomCode = safeRoom;
+        roomCodeInput.value = safeRoom;
+        roomStatusText.textContent = `同機連動：${safeRoom}`;
+        if (typeof window.triggerStatusSync === 'function') {
+          window.triggerStatusSync();
+        } else {
+          broadcastMyState('idle', 'focus', 0);
+        }
+        if (localChannel) {
+          localChannel.postMessage({ type: 'PING', roomCode: safeRoom });
+        }
+      };
+
+      joinRoomBtn.addEventListener('click', () => {
+        const nextName = friendNicknameInput.value.trim() || defaultName;
+        const nextRoom = roomCodeInput.value.trim() || 'STUDY1';
+        window.CoStudySync.nickname = nextName;
+        subscribeLocalRoom(nextRoom);
+        if (typeof window.showGlobalToast === 'function') {
+          window.showGlobalToast(`已同步至房間 <strong>${escapeHtmlSafe(window.CoStudySync.roomCode)}</strong>（再開一個分頁就能測試連動！）`, 'default');
+        }
+      });
+
+      document.querySelectorAll('.cheer-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const msg = btn.getAttribute('data-cheer');
+          await sendLocalCheer(msg);
+          if (typeof window.showGlobalToast === 'function') {
+            window.showGlobalToast(`已送出鼓勵：${escapeHtmlSafe(msg)}`, 'default');
+          }
+        });
+      });
+
+      subscribeLocalRoom(window.CoStudySync.roomCode);
+      clearInterval(localHeartbeatTimer);
+      localHeartbeatTimer = setInterval(() => {
+        if (typeof window.triggerStatusSync === 'function') {
+          window.triggerStatusSync();
+        }
+      }, 4000);
+    }
+
     async function initCoStudy() {
       try {
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
         if (typeof __firebase_config === 'undefined') {
-          roomStatusText.textContent = '離線單機模式';
-          roomMembersList.innerHTML = '<div class="text-center py-6 text-xs text-taupe">目前為離線預覽，無法連線至雲端自習室</div>';
+          initLocalBroadcastSync();
           return;
         }
 
@@ -1080,8 +1240,20 @@
         return sharedAudioCtx;
       }
 
-      // 只要使用者點擊過畫面，就預先解鎖瀏覽器音訊權限
-      document.addEventListener('click', () => getAudioContext(), { once: true });
+      // 手機瀏覽器相容：點擊或觸控畫面時立即喚醒並播放極短無聲訊號以解鎖音訊
+      function unlockMobileAudio() {
+        const ctx = getAudioContext();
+        if (!ctx) return;
+        try {
+          const buffer = ctx.createBuffer(1, 1, 22050);
+          const source = ctx.createBufferSource();
+          source.buffer = buffer;
+          source.connect(ctx.destination);
+          source.start(0);
+        } catch (e) {}
+      }
+      document.addEventListener('click', unlockMobileAudio, { once: true });
+      document.addEventListener('touchend', unlockMobileAudio, { once: true });
 
       function escapeSchedHtml(str) {
         return String(str)
@@ -1094,19 +1266,23 @@
 
       function playAlarmBeep() {
         try {
+          // Android 手機同時觸發震動輔助提醒
+          if (navigator.vibrate) {
+            navigator.vibrate([200, 100, 200]);
+          }
           const ctx = getAudioContext();
           if (!ctx) return;
           const now = ctx.currentTime;
-          // 模擬真實電子鬧鐘：急促清晰的「嗶-嗶-嗶-嗶」四連音
+          // 模擬真實電子鬧鐘：急促清晰的「嗶-嗶-嗶-嗶」四連音（雙波形更響亮）
           const pattern = [0, 0.14, 0.28, 0.42];
           pattern.forEach((offset, idx) => {
             const osc = ctx.createOscillator();
             const gain = ctx.createGain();
-            osc.type = 'square';
-            osc.frequency.setValueAtTime(idx % 2 === 0 ? 1046.5 : 1318.5, now + offset);
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(idx % 2 === 0 ? 987.77 : 1318.51, now + offset);
             gain.gain.setValueAtTime(0.001, now + offset);
-            gain.gain.linearRampToValueAtTime(0.28, now + offset + 0.01);
-            gain.gain.setValueAtTime(0.28, now + offset + 0.09);
+            gain.gain.linearRampToValueAtTime(0.45, now + offset + 0.01);
+            gain.gain.setValueAtTime(0.45, now + offset + 0.09);
             gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.11);
             osc.connect(gain);
             gain.connect(ctx.destination);
@@ -1120,9 +1296,10 @@
 
       if (testSoundBtn) {
         testSoundBtn.addEventListener('click', () => {
+          unlockMobileAudio();
           playAlarmBeep();
           if (typeof window.showGlobalToast === 'function') {
-            window.showGlobalToast('🔊 已播放鬧鐘測試音！', 'default');
+            window.showGlobalToast('🔊 已播放鬧鐘測試音！若沒聽到請關閉手機靜音模式', 'default');
           }
         });
       }

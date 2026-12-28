@@ -753,11 +753,20 @@
         isRoomHost = false;
 
         const hostPeerId = `costudy_v1_${safeRoom}`;
+        const peerConfig = {
+          config: {
+            iceServers: [
+              { urls: 'stun:stun.l.google.com:19302' },
+              { urls: 'stun:stun1.l.google.com:19302' }
+            ]
+          }
+        };
+
         roomStatusText.textContent = `連線房間：${safeRoom}...`;
         if (syncModeHint) syncModeHint.classList.add('hidden');
 
         // 先嘗試成為房主（第一個進入此房號的手機）
-        const hostPeer = new Peer(hostPeerId);
+        const hostPeer = new Peer(hostPeerId, peerConfig);
         peerInstance = hostPeer;
 
         hostPeer.on('open', () => {
@@ -786,12 +795,12 @@
         hostPeer.on('error', (err) => {
           if (err && err.type === 'unavailable-id') {
             hostPeer.destroy();
-            const clientPeer = new Peer();
+            const clientPeer = new Peer(undefined, peerConfig);
             peerInstance = clientPeer;
             isRoomHost = false;
 
             clientPeer.on('open', () => {
-              const conn = clientPeer.connect(hostPeerId);
+              const conn = clientPeer.connect(hostPeerId, { reliable: true });
               clientHostConn = conn;
               conn.on('open', () => {
                 roomStatusText.textContent = `已連線房間：${safeRoom}`;
@@ -813,6 +822,12 @@
         const safeRoom = (targetRoom || 'STUDY1').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 10) || 'STUDY1';
         window.CoStudySync.roomCode = safeRoom;
         roomCodeInput.value = safeRoom;
+        // 同步更新網址列參數，方便隨時複製連結
+        try {
+          const newUrl = new URL(window.location.href);
+          newUrl.searchParams.set('room', safeRoom);
+          window.history.replaceState({}, '', newUrl);
+        } catch (e) {}
         localMembersMap.clear();
         if (typeof window.triggerStatusSync === 'function') {
           window.triggerStatusSync();
@@ -824,11 +839,25 @@
 
       joinRoomBtn.addEventListener('click', () => {
         const nextName = friendNicknameInput.value.trim() || defaultName;
-        const nextRoom = roomCodeInput.value.trim() || 'STUDY1';
+        const nextRoom = (roomCodeInput.value.trim() || 'STUDY1').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 10) || 'STUDY1';
         window.CoStudySync.nickname = nextName;
+
+        // 如果房號沒有改變，且已經在連線中，只更新暱稱與狀態（避免把連線斷開！）
+        if (nextRoom === window.CoStudySync.roomCode && peerInstance && !peerInstance.destroyed) {
+          if (typeof window.triggerStatusSync === 'function') {
+            window.triggerStatusSync();
+          } else {
+            broadcastMyState('idle', 'focus', 0);
+          }
+          if (typeof window.showGlobalToast === 'function') {
+            window.showGlobalToast(`已更新暱稱為 <strong>${escapeHtmlSafe(nextName)}</strong> 並同步給好友！`, 'reward');
+          }
+          return;
+        }
+
         subscribeCrossRoom(nextRoom);
         if (typeof window.showGlobalToast === 'function') {
-          window.showGlobalToast(`已同步至跨手機房間 <strong>${escapeHtmlSafe(window.CoStudySync.roomCode)}</strong>！按右側 🔗 即可分享連結給朋友`, 'default');
+          window.showGlobalToast(`已切換至房間 <strong>${escapeHtmlSafe(window.CoStudySync.roomCode)}</strong>！按右側 🔗 即可分享連結給朋友`, 'default');
         }
       });
 

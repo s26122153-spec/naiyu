@@ -6,6 +6,8 @@
   <title>Co-Study · 好友連動番茄鐘</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <!-- PeerJS for zero-config cross-device real-time sync -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <!-- Google Fonts: Plus Jakarta Sans & Noto Sans TC -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -533,11 +535,14 @@
       addDoc
     } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialRoom = (urlParams.get('room') || 'STUDY1').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 10) || 'STUDY1';
+
     window.CoStudySync = {
       isReady: false,
-      roomCode: 'STUDY1',
-      nickname: '專注夥伴',
       userId: null,
+      roomCode: initialRoom,
+      nickname: '',
       updateStatus: async () => {},
       sendCheer: async () => {}
     };
@@ -551,35 +556,12 @@
     const syncModeHint = document.getElementById('syncModeHint');
     const roomMembersList = document.getElementById('roomMembersList');
 
-    // 從網址讀取 ?room= 房號（方便朋友點連結直接進同房）
-    const urlParams = new URLSearchParams(window.location.search);
-    const initialRoomFromUrl = (urlParams.get('room') || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 10);
-    if (initialRoomFromUrl) {
-      window.CoStudySync.roomCode = initialRoomFromUrl;
-    }
-
-    if (copyInviteBtn) {
-      copyInviteBtn.addEventListener('click', () => {
-        const shareUrl = new URL(window.location.href);
-        shareUrl.searchParams.set('room', window.CoStudySync.roomCode || 'STUDY1');
-        const tempInput = document.createElement('input');
-        tempInput.value = shareUrl.toString();
-        document.body.appendChild(tempInput);
-        tempInput.select();
-        document.execCommand('copy');
-        document.body.removeChild(tempInput);
-        if (typeof window.showGlobalToast === 'function') {
-          window.showGlobalToast(`已複製房間 <strong>${escapeHtmlSafe(window.CoStudySync.roomCode)}</strong> 邀請連結！`, 'default');
-        }
-      });
-    }
-
     let unsubscribeMembers = null;
     let unsubscribeCheers = null;
     let lastCheerTimestamp = Date.now();
     let localChannel = null;
-    let localMembersMap = new Map();
     let localHeartbeatTimer = null;
+    const localMembersMap = new Map();
 
     function escapeHtmlSafe(str) {
       return String(str)
@@ -591,19 +573,19 @@
     }
 
     function getStatusBadge(status, mode) {
-      if (status === 'running' && mode === 'focus') {
-        return '<span class="inline-flex items-center gap-1 text-[10px] font-medium text-sage-dark bg-sage-light border border-sage/30 px-2.5 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-sage animate-pulse"></span>專注中</span>';
+      if (status === 'running') {
+        if (mode === 'break') {
+          return '<span class="px-2.5 py-1 rounded-full text-[10px] font-medium bg-mist-light text-mist-dark border border-mist/25">☕ 休息中</span>';
+        }
+        return '<span class="px-2.5 py-1 rounded-full text-[10px] font-medium bg-sage-light text-sage-dark border border-sage/25">🔥 專注中</span>';
       }
-      if (status === 'running' && mode === 'break') {
-        return '<span class="inline-flex items-center gap-1 text-[10px] font-medium text-mist-dark bg-mist-light border border-mist/30 px-2.5 py-0.5 rounded-full"><span class="w-1.5 h-1.5 rounded-full bg-mist"></span>休息中</span>';
-      }
-      return '<span class="inline-flex items-center gap-1 text-[10px] font-medium text-taupe bg-sand-light border border-stoneBorder px-2.5 py-0.5 rounded-full">待機中</span>';
+      return '<span class="px-2.5 py-1 rounded-full text-[10px] font-medium bg-sand-light text-taupe border border-stoneBorder">待命中</span>';
     }
 
     function renderMembersUI(members, myUid) {
       onlineCountBadge.textContent = `${members.length} 人在線`;
       if (members.length === 0) {
-        roomMembersList.innerHTML = '<div class="text-center py-6 text-xs text-taupe">目前只有你在這裡，開一個新分頁或分享房號吧！</div>';
+        roomMembersList.innerHTML = '<div class="text-center py-6 text-xs text-taupe">目前只有你在這裡，把房號分享給朋友吧！</div>';
         return;
       }
       roomMembersList.innerHTML = members.map((m) => {
@@ -625,9 +607,30 @@
       }).join('');
     }
 
-    // 離線/本地多分頁即時連動模式（使用 BroadcastChannel，開兩個分頁就能即時 Demo）
-    function initLocalBroadcastSync() {
-      const myUid = 'local_' + Math.random().toString(36).slice(2, 8);
+    if (copyInviteBtn) {
+      copyInviteBtn.addEventListener('click', () => {
+        const safeRoom = window.CoStudySync.roomCode || 'STUDY1';
+        const inviteUrl = `${window.location.origin}${window.location.pathname}?room=${encodeURIComponent(safeRoom)}`;
+        const tempInput = document.createElement('input');
+        tempInput.value = inviteUrl;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempInput);
+        if (typeof window.showGlobalToast === 'function') {
+          window.showGlobalToast(`已複製房間 <strong>${escapeHtmlSafe(safeRoom)}</strong> 的邀請連結！`, 'reward');
+        }
+      });
+    }
+
+    // 跨手機即時連動模式（使用 PeerJS 免費公開伺服器，免申請金鑰即可透過連結進入同房間）
+    let peerInstance = null;
+    let hostConnMap = new Map();
+    let clientHostConn = null;
+    let isRoomHost = false;
+
+    function initCrossDeviceSync() {
+      const myUid = 'u_' + Math.random().toString(36).slice(2, 8);
       const defaultName = '夥伴-' + myUid.slice(-4).toUpperCase();
       window.CoStudySync.userId = myUid;
       window.CoStudySync.isReady = true;
@@ -639,9 +642,9 @@
         localChannel = new BroadcastChannel('costudy_pomodoro_sync');
       }
 
-      const renderLocalRoom = () => {
+      const renderRoom = () => {
         const safeRoom = window.CoStudySync.roomCode || 'STUDY1';
-        const activeThreshold = Date.now() - 15000;
+        const activeThreshold = Date.now() - 25000;
         const members = [];
         for (const [uid, data] of localMembersMap.entries()) {
           if (data.updatedAt < activeThreshold) {
@@ -652,6 +655,48 @@
         }
         members.sort((a, b) => (b.uid === myUid ? 1 : 0) - (a.uid === myUid ? 1 : 0) || (b.updatedAt || 0) - (a.updatedAt || 0));
         renderMembersUI(members, myUid);
+      };
+
+      const sendMessageToPeers = (msg) => {
+        if (localChannel) localChannel.postMessage(msg);
+        if (isRoomHost) {
+          hostConnMap.forEach((conn) => {
+            if (conn && conn.open) conn.send(msg);
+          });
+        } else if (clientHostConn && clientHostConn.open) {
+          clientHostConn.send(msg);
+        }
+      };
+
+      const handleIncomingMessage = (msg, fromConn = null) => {
+        if (!msg) return;
+        if (msg.type === 'STATUS' && msg.payload) {
+          if (msg.payload.uid !== myUid) {
+            localMembersMap.set(msg.payload.uid, msg.payload);
+            renderRoom();
+          }
+          // 房主負責把最新狀態轉發給房間內其他所有手機
+          if (isRoomHost) {
+            hostConnMap.forEach((conn) => {
+              if (conn && conn.open && conn !== fromConn) conn.send(msg);
+            });
+          }
+        } else if (msg.type === 'CHEER' && msg.payload) {
+          if (msg.payload.senderUid !== myUid && msg.payload.roomCode === window.CoStudySync.roomCode) {
+            if (typeof window.showGlobalToast === 'function') {
+              window.showGlobalToast(`<strong>${escapeHtmlSafe(msg.payload.senderName)}</strong>：${escapeHtmlSafe(msg.payload.message)}`, 'reward');
+            }
+          }
+          if (isRoomHost) {
+            hostConnMap.forEach((conn) => {
+              if (conn && conn.open && conn !== fromConn) conn.send(msg);
+            });
+          }
+        } else if (msg.type === 'PING' && msg.roomCode === window.CoStudySync.roomCode) {
+          if (typeof window.triggerStatusSync === 'function') {
+            window.triggerStatusSync();
+          }
+        }
       };
 
       const broadcastMyState = (status = 'idle', mode = 'focus', completedCount = 0) => {
@@ -666,13 +711,11 @@
           updatedAt: Date.now()
         };
         localMembersMap.set(myUid, me);
-        if (localChannel) {
-          localChannel.postMessage({ type: 'STATUS', payload: me });
-        }
-        renderLocalRoom();
+        sendMessageToPeers({ type: 'STATUS', payload: me });
+        renderRoom();
       };
 
-      const sendLocalCheer = (message) => {
+      const sendCrossDeviceCheer = (message) => {
         const safeRoom = (window.CoStudySync.roomCode || 'STUDY1').toUpperCase();
         const payload = {
           roomCode: safeRoom,
@@ -681,76 +724,125 @@
           message,
           createdAt: Date.now()
         };
-        if (localChannel) {
-          localChannel.postMessage({ type: 'CHEER', payload });
-        }
+        sendMessageToPeers({ type: 'CHEER', payload });
       };
 
       window.CoStudySync.updateStatus = async (status, mode, completedCount) => {
         broadcastMyState(status, mode, completedCount);
       };
       window.CoStudySync.sendCheer = async (message) => {
-        sendLocalCheer(message);
+        sendCrossDeviceCheer(message);
       };
 
       if (localChannel) {
-        localChannel.onmessage = (event) => {
-          const msg = event.data;
-          if (!msg) return;
-          if (msg.type === 'STATUS' && msg.payload && msg.payload.uid !== myUid) {
-            localMembersMap.set(msg.payload.uid, msg.payload);
-            renderLocalRoom();
-          } else if (msg.type === 'CHEER' && msg.payload && msg.payload.senderUid !== myUid) {
-            if (msg.payload.roomCode === window.CoStudySync.roomCode) {
-              if (typeof window.showGlobalToast === 'function') {
-                window.showGlobalToast(`<strong>${escapeHtmlSafe(msg.payload.senderName)}</strong>：${escapeHtmlSafe(msg.payload.message)}`, 'reward');
-              }
-            }
-          } else if (msg.type === 'PING' && msg.roomCode === window.CoStudySync.roomCode) {
-            if (typeof window.triggerStatusSync === 'function') {
-              window.triggerStatusSync();
-            }
-          }
-        };
+        localChannel.onmessage = (event) => handleIncomingMessage(event.data);
       }
 
-      const subscribeLocalRoom = (targetRoom) => {
+      const connectPeerRoom = (safeRoom) => {
+        if (typeof Peer === 'undefined') {
+          roomStatusText.textContent = `單機分頁：${safeRoom}`;
+          if (syncModeHint) syncModeHint.classList.remove('hidden');
+          return;
+        }
+        if (peerInstance) {
+          peerInstance.destroy();
+          peerInstance = null;
+        }
+        hostConnMap.clear();
+        clientHostConn = null;
+        isRoomHost = false;
+
+        const hostPeerId = `costudy_v1_${safeRoom}`;
+        roomStatusText.textContent = `連線房間：${safeRoom}...`;
+        if (syncModeHint) syncModeHint.classList.add('hidden');
+
+        // 先嘗試成為房主（第一個進入此房號的手機）
+        const hostPeer = new Peer(hostPeerId);
+        peerInstance = hostPeer;
+
+        hostPeer.on('open', () => {
+          isRoomHost = true;
+          roomStatusText.textContent = `跨手機房主：${safeRoom}`;
+          if (typeof window.triggerStatusSync === 'function') window.triggerStatusSync();
+        });
+
+        hostPeer.on('connection', (conn) => {
+          conn.on('open', () => {
+            hostConnMap.set(conn.peer, conn);
+            // 新成員連入時，把目前房間所有人的狀態同步給他
+            for (const data of localMembersMap.values()) {
+              if (data.roomCode === safeRoom) {
+                conn.send({ type: 'STATUS', payload: data });
+              }
+            }
+          });
+          conn.on('data', (data) => handleIncomingMessage(data, conn));
+          conn.on('close', () => {
+            hostConnMap.delete(conn.peer);
+          });
+        });
+
+        // 如果這個房號已經有人當房主了，自動切換成加入者連過去
+        hostPeer.on('error', (err) => {
+          if (err && err.type === 'unavailable-id') {
+            hostPeer.destroy();
+            const clientPeer = new Peer();
+            peerInstance = clientPeer;
+            isRoomHost = false;
+
+            clientPeer.on('open', () => {
+              const conn = clientPeer.connect(hostPeerId);
+              clientHostConn = conn;
+              conn.on('open', () => {
+                roomStatusText.textContent = `已連線房間：${safeRoom}`;
+                if (typeof window.triggerStatusSync === 'function') window.triggerStatusSync();
+                conn.send({ type: 'PING', roomCode: safeRoom });
+              });
+              conn.on('data', (data) => handleIncomingMessage(data, conn));
+              conn.on('close', () => {
+                roomStatusText.textContent = `連線中斷：${safeRoom}`;
+              });
+            });
+          } else {
+            console.warn('PeerJS 連線提示:', err);
+          }
+        });
+      };
+
+      const subscribeCrossRoom = (targetRoom) => {
         const safeRoom = (targetRoom || 'STUDY1').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 10) || 'STUDY1';
         window.CoStudySync.roomCode = safeRoom;
         roomCodeInput.value = safeRoom;
-        roomStatusText.textContent = `單機分頁：${safeRoom}`;
-        if (syncModeHint) syncModeHint.classList.remove('hidden');
+        localMembersMap.clear();
         if (typeof window.triggerStatusSync === 'function') {
           window.triggerStatusSync();
         } else {
           broadcastMyState('idle', 'focus', 0);
         }
-        if (localChannel) {
-          localChannel.postMessage({ type: 'PING', roomCode: safeRoom });
-        }
+        connectPeerRoom(safeRoom);
       };
 
       joinRoomBtn.addEventListener('click', () => {
         const nextName = friendNicknameInput.value.trim() || defaultName;
         const nextRoom = roomCodeInput.value.trim() || 'STUDY1';
         window.CoStudySync.nickname = nextName;
-        subscribeLocalRoom(nextRoom);
+        subscribeCrossRoom(nextRoom);
         if (typeof window.showGlobalToast === 'function') {
-          window.showGlobalToast(`已同步至房間 <strong>${escapeHtmlSafe(window.CoStudySync.roomCode)}</strong>（再開一個分頁就能測試連動！）`, 'default');
+          window.showGlobalToast(`已同步至跨手機房間 <strong>${escapeHtmlSafe(window.CoStudySync.roomCode)}</strong>！按右側 🔗 即可分享連結給朋友`, 'default');
         }
       });
 
       document.querySelectorAll('.cheer-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {
           const msg = btn.getAttribute('data-cheer');
-          await sendLocalCheer(msg);
+          await sendCrossDeviceCheer(msg);
           if (typeof window.showGlobalToast === 'function') {
             window.showGlobalToast(`已送出鼓勵：${escapeHtmlSafe(msg)}`, 'default');
           }
         });
       });
 
-      subscribeLocalRoom(window.CoStudySync.roomCode);
+      subscribeCrossRoom(window.CoStudySync.roomCode);
       clearInterval(localHeartbeatTimer);
       localHeartbeatTimer = setInterval(() => {
         if (typeof window.triggerStatusSync === 'function') {
@@ -763,7 +855,7 @@
       try {
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
         if (typeof __firebase_config === 'undefined') {
-          initLocalBroadcastSync();
+          initCrossDeviceSync();
           return;
         }
 

@@ -451,34 +451,24 @@
           <span class="text-xs text-charcoal">我已確實完成這個行程對應的任務</span>
         </label>
 
-        <!-- 關卡 2：隨機心算數學題 -->
-        <div class="mb-3 pt-3 border-t border-dashed border-stoneBorder">
-          <label for="alarmMathInput" class="block text-[11px] text-taupe mb-1">
-            🧮 關卡 2（醒腦心算）：<strong id="alarmMathQuestion" class="text-charcoal text-xs tabular-nums">12 + 34 = ?</strong>
-          </label>
-          <input
-            type="number"
-            id="alarmMathInput"
-            placeholder="請輸入計算結果"
-            class="w-full bg-cream border border-stoneBorder focus:border-sage focus:ring-2 focus:ring-sage/20 rounded-xl px-3 py-2 text-xs text-charcoal outline-none transition"
-          />
-        </div>
-
-        <!-- 關卡 3：隨機 6 碼驗證碼 -->
+        <!-- 小遊戲關卡：抓鬧鐘打地鼠 -->
         <div class="pt-3 border-t border-dashed border-stoneBorder">
-          <div class="flex items-center justify-between mb-1">
-            <label for="alarmConfirmInput" class="block text-[11px] text-taupe">
-              ⌨️ 關卡 3（請照打驗證碼）：
-            </label>
-            <span id="alarmCodeDisplay" class="select-none font-mono font-bold tracking-[0.2em] text-xs bg-roseDust-light text-roseDust-dark border border-roseDust/30 px-2.5 py-0.5 rounded-lg">A1B2C3</span>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-medium text-taupe">🎮 醒腦小遊戲：點到跳出來的 ⏰ 5 次</span>
+            <span id="gameScoreBadge" class="text-[11px] font-bold text-roseDust-dark bg-roseDust-light px-2.5 py-0.5 rounded-full tabular-nums">0 / 5</span>
           </div>
-          <input
-            type="text"
-            id="alarmConfirmInput"
-            autocomplete="off"
-            placeholder="輸入上方 6 碼英數（區分大小寫）"
-            class="w-full bg-cream border border-stoneBorder focus:border-sage focus:ring-2 focus:ring-sage/20 rounded-xl px-3 py-2 text-xs font-mono tracking-wider text-charcoal outline-none transition"
-          />
+          <div id="alarmGameGrid" class="grid grid-cols-3 gap-2">
+            <button type="button" data-cell="0" class="alarm-game-cell h-14 rounded-xl bg-cream border border-stoneBorder text-2xl flex items-center justify-center transition active:scale-95 cursor-pointer"></button>
+            <button type="button" data-cell="1" class="alarm-game-cell h-14 rounded-xl bg-cream border border-stoneBorder text-2xl flex items-center justify-center transition active:scale-95 cursor-pointer"></button>
+            <button type="button" data-cell="2" class="alarm-game-cell h-14 rounded-xl bg-cream border border-stoneBorder text-2xl flex items-center justify-center transition active:scale-95 cursor-pointer"></button>
+            <button type="button" data-cell="3" class="alarm-game-cell h-14 rounded-xl bg-cream border border-stoneBorder text-2xl flex items-center justify-center transition active:scale-95 cursor-pointer"></button>
+            <button type="button" data-cell="4" class="alarm-game-cell h-14 rounded-xl bg-cream border border-stoneBorder text-2xl flex items-center justify-center transition active:scale-95 cursor-pointer"></button>
+            <button type="button" data-cell="5" class="alarm-game-cell h-14 rounded-xl bg-cream border border-stoneBorder text-2xl flex items-center justify-center transition active:scale-95 cursor-pointer"></button>
+            <button type="button" data-cell="6" class="alarm-game-cell h-14 rounded-xl bg-cream border border-stoneBorder text-2xl flex items-center justify-center transition active:scale-95 cursor-pointer"></button>
+            <button type="button" data-cell="7" class="alarm-game-cell h-14 rounded-xl bg-cream border border-stoneBorder text-2xl flex items-center justify-center transition active:scale-95 cursor-pointer"></button>
+            <button type="button" data-cell="8" class="alarm-game-cell h-14 rounded-xl bg-cream border border-stoneBorder text-2xl flex items-center justify-center transition active:scale-95 cursor-pointer"></button>
+          </div>
+          <p id="gameStatusText" class="text-[10px] text-taupe text-center mt-2">快速點擊跳出的鬧鐘圖示，集滿 5 次即可解鎖！</p>
         </div>
       </div>
 
@@ -488,7 +478,7 @@
         disabled
         class="w-full py-3 px-6 rounded-full bg-stoneBorder text-taupe font-semibold text-sm transition cursor-not-allowed"
       >
-        完成任務以關閉鬧鐘
+        完成任務與小遊戲以關閉鬧鐘
       </button>
     </div>
   </div>
@@ -996,30 +986,77 @@
       const alarmTimeText = document.getElementById('alarmTimeText');
       const alarmTaskDesc = document.getElementById('alarmTaskDesc');
       const alarmTaskCheckbox = document.getElementById('alarmTaskCheckbox');
-      const alarmMathQuestion = document.getElementById('alarmMathQuestion');
-      const alarmMathInput = document.getElementById('alarmMathInput');
-      const alarmCodeDisplay = document.getElementById('alarmCodeDisplay');
-      const alarmConfirmInput = document.getElementById('alarmConfirmInput');
+      const gameScoreBadge = document.getElementById('gameScoreBadge');
+      const gameStatusText = document.getElementById('gameStatusText');
+      const alarmGameCells = document.querySelectorAll('.alarm-game-cell');
       const unlockAlarmBtn = document.getElementById('unlockAlarmBtn');
 
-      let currentMathAnswer = null;
-      let currentUnlockCode = '';
+      const GAME_TARGET_SCORE = 5;
+      let gameScore = 0;
+      let activeCellIndex = -1;
+      let gameMoveInterval = null;
 
-      function generateChallenge() {
-        const a = Math.floor(Math.random() * 40) + 15; // 15 ~ 54
-        const b = Math.floor(Math.random() * 35) + 12; // 12 ~ 46
-        const c = Math.floor(Math.random() * 20) + 5;  // 5 ~ 24
-        currentMathAnswer = a + b - c;
-        alarmMathQuestion.textContent = `${a} + ${b} - ${c} = ?`;
-
-        const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-        let code = '';
-        for (let i = 0; i < 6; i++) {
-          code += chars.charAt(Math.floor(Math.random() * chars.length));
-        }
-        currentUnlockCode = code;
-        alarmCodeDisplay.textContent = code;
+      function clearGameBoard() {
+        alarmGameCells.forEach((cell) => {
+          cell.textContent = '';
+          cell.className = 'alarm-game-cell h-14 rounded-xl bg-cream border border-stoneBorder text-2xl flex items-center justify-center transition active:scale-95 cursor-pointer';
+        });
       }
+
+      function spawnAlarmTarget() {
+        if (gameScore >= GAME_TARGET_SCORE) {
+          clearInterval(gameMoveInterval);
+          gameMoveInterval = null;
+          clearGameBoard();
+          gameStatusText.textContent = '🎉 抓到了！小遊戲過關！';
+          gameStatusText.className = 'text-[10px] text-sage-dark font-semibold text-center mt-2';
+          return;
+        }
+        clearGameBoard();
+        let nextIndex = Math.floor(Math.random() * 9);
+        if (nextIndex === activeCellIndex) nextIndex = (nextIndex + 1) % 9;
+        activeCellIndex = nextIndex;
+        const targetCell = alarmGameCells[activeCellIndex];
+        targetCell.textContent = '⏰';
+        targetCell.className = 'alarm-game-cell h-14 rounded-xl bg-roseDust-light border-2 border-roseDust text-2xl flex items-center justify-center shadow-sm transition active:scale-90 cursor-pointer';
+      }
+
+      function startAlarmGame() {
+        gameScore = 0;
+        activeCellIndex = -1;
+        gameScoreBadge.textContent = `0 / ${GAME_TARGET_SCORE}`;
+        gameStatusText.textContent = '快速點擊跳出的鬧鐘圖示，集滿 5 次即可解鎖！';
+        gameStatusText.className = 'text-[10px] text-taupe text-center mt-2';
+        clearInterval(gameMoveInterval);
+        spawnAlarmTarget();
+        gameMoveInterval = setInterval(spawnAlarmTarget, 950);
+      }
+
+      alarmGameCells.forEach((cell) => {
+        cell.addEventListener('click', () => {
+          if (gameScore >= GAME_TARGET_SCORE) return;
+          const idx = Number(cell.getAttribute('data-cell'));
+          if (idx === activeCellIndex) {
+            gameScore += 1;
+            gameScoreBadge.textContent = `${gameScore} / ${GAME_TARGET_SCORE}`;
+            activeCellIndex = -1;
+            cell.textContent = '✅';
+            cell.className = 'alarm-game-cell h-14 rounded-xl bg-sage-light border border-sage text-xl flex items-center justify-center transition cursor-pointer';
+            updateUnlockBtnState();
+            if (gameScore >= GAME_TARGET_SCORE) {
+              spawnAlarmTarget();
+            } else {
+              clearInterval(gameMoveInterval);
+              setTimeout(() => {
+                if (gameScore < GAME_TARGET_SCORE && activeAlarmId !== null) {
+                  spawnAlarmTarget();
+                  gameMoveInterval = setInterval(spawnAlarmTarget, 950);
+                }
+              }, 180);
+            }
+          }
+        });
+      });
 
       let schedules = [
         { id: 1, time: '09:00', title: '早八電腦課點名', task: '打開筆電並開啟教材網站', done: false, triggered: false },
@@ -1099,26 +1136,7 @@
         alarmTimeText.textContent = `設定時間：${item.time}`;
         alarmTaskDesc.textContent = item.task;
         alarmTaskCheckbox.checked = false;
-        alarmConfirmInput.value = '';
-        updateUnlockBtnState();
-
-        alarmLockModal.classList.remove('hidden');
-        playAlarmBeep();
-        alarmSoundInterval = setInterval(playAlarmBeep, 900);
-      }
-
-      function triggerAlarm(item) {
-        if (activeAlarmId !== null) return;
-        activeAlarmId = item.id;
-        item.triggered = true;
-
-        generateChallenge();
-        alarmTitle.textContent = item.title;
-        alarmTimeText.textContent = `設定時間：${item.time}`;
-        alarmTaskDesc.textContent = item.task;
-        alarmTaskCheckbox.checked = false;
-        alarmMathInput.value = '';
-        alarmConfirmInput.value = '';
+        startAlarmGame();
         updateUnlockBtnState();
 
         alarmLockModal.classList.remove('hidden');
@@ -1128,28 +1146,27 @@
 
       function updateUnlockBtnState() {
         const isChecked = alarmTaskCheckbox.checked;
-        const isMathCorrect = alarmMathInput.value.trim() !== '' && Number(alarmMathInput.value.trim()) === currentMathAnswer;
-        const isCodeCorrect = alarmConfirmInput.value.trim() === currentUnlockCode;
-        if (isChecked && isMathCorrect && isCodeCorrect) {
+        const isGameCleared = gameScore >= GAME_TARGET_SCORE;
+        if (isChecked && isGameCleared) {
           unlockAlarmBtn.disabled = false;
           unlockAlarmBtn.className = 'w-full py-3 px-6 rounded-full bg-sage hover:bg-sage-dark text-white font-semibold text-sm shadow-sm transition cursor-pointer';
-          unlockAlarmBtn.textContent = '✅ 三關全過，解鎖關閉鬧鐘';
+          unlockAlarmBtn.textContent = '✅ 任務與遊戲全過，關閉鬧鐘';
         } else {
           unlockAlarmBtn.disabled = true;
           unlockAlarmBtn.className = 'w-full py-3 px-6 rounded-full bg-stoneBorder text-taupe font-semibold text-sm transition cursor-not-allowed';
-          const passed = [isChecked, isMathCorrect, isCodeCorrect].filter(Boolean).length;
-          unlockAlarmBtn.textContent = `完成 3 項關卡以關閉鬧鐘 (${passed}/3)`;
+          const passed = [isChecked, isGameCleared].filter(Boolean).length;
+          unlockAlarmBtn.textContent = `勾選任務並完成小遊戲 (${passed}/2)`;
         }
       }
 
       alarmTaskCheckbox.addEventListener('change', updateUnlockBtnState);
-      alarmMathInput.addEventListener('input', updateUnlockBtnState);
-      alarmConfirmInput.addEventListener('input', updateUnlockBtnState);
 
       unlockAlarmBtn.addEventListener('click', () => {
         if (unlockAlarmBtn.disabled) return;
         clearInterval(alarmSoundInterval);
+        clearInterval(gameMoveInterval);
         alarmSoundInterval = null;
+        gameMoveInterval = null;
 
         const target = schedules.find((s) => s.id === activeAlarmId);
         if (target) target.done = true;

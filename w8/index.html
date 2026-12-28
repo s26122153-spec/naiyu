@@ -1258,15 +1258,13 @@
 
       // AI 智慧一鍵排程：呼叫 Gemini API（若失敗則自動啟用本地智慧拆解備援）
       function buildLocalFallbackSchedule(rawText) {
-        // 以常見分隔符號（換行、逗號、頓號、分號、然後/接著）切分使用者的行程
+        // 支援換行、逗號、頓號、分號、斜線、空白、以及「然後/接著/早上/下午/晚上」等多種切分方式
         const parts = rawText
-          .split(/[\n,，、;；。]+|然後|接著|再來|之後|還有|以及/)
+          .split(/[\n,，、;；。\/]+|\s+|然後|接著|再來|之後|還有|以及/)
           .map((s) => s.trim())
-          .filter((s) => s.length >= 2);
+          .filter((s) => s.length >= 2 && !/^(早上|下午|晚上|今天|明天|我要|預計|安排|開始)$/.test(s));
 
-        const items = parts.length > 0 ? parts : [rawText.trim()];
-
-        // 如果使用者沒寫時間，從「現在時間」的下一個整點/半點開始自動往後排
+        // 如果使用者沒寫時間，從「現在時間」的下一個半點開始自動往後排
         const now = new Date();
         let currentMinutes = now.getHours() * 60 + Math.ceil((now.getMinutes() + 1) / 30) * 30;
         if (currentMinutes < 9 * 60) currentMinutes = 9 * 60;
@@ -1290,7 +1288,32 @@
         };
 
         const generated = [];
-        items.slice(0, 8).forEach((title, idx) => {
+
+        // 如果只辨識出 1 個大目標，自動把它拆成 4 個完整的番茄鐘階段
+        if (parts.length <= 1) {
+          const mainGoal = (parts[0] || rawText.trim()).slice(0, 14);
+          const phases = [
+            { suffix: '準備與暖身', task: `整理「${mainGoal}」所需資料並開啟專注模式` },
+            { suffix: '核心衝刺 (1)', task: `專注完成「${mainGoal}」的第一個重點段落` },
+            { suffix: '核心衝刺 (2)', task: `喝口水休息後，繼續推進「${mainGoal}」進度` },
+            { suffix: '收尾與驗收', task: `檢查「${mainGoal}」完成度並記錄今日心得` }
+          ];
+          phases.forEach((phase, idx) => {
+            generated.push({
+              id: Date.now() + idx,
+              time: formatTime(currentMinutes),
+              title: `${mainGoal} · ${phase.suffix}`.slice(0, 22),
+              task: phase.task,
+              done: false,
+              triggered: false
+            });
+            currentMinutes += 35;
+          });
+          return generated;
+        }
+
+        // 多個行程時，依序分配番茄鐘時段
+        parts.slice(0, 8).forEach((title, idx) => {
           const cleanTitle = title.replace(/^(今天要|我要|預計|從早上|從下午|從晚上)/, '').trim() || title;
           generated.push({
             id: Date.now() + idx,

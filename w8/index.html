@@ -195,6 +195,41 @@
             </div>
           </div>
 
+          <!-- 自訂專注與休息時間長短 -->
+          <div class="flex items-center justify-center gap-3 mb-4 text-[11px] text-taupe">
+            <label class="flex items-center gap-1.5 bg-linen border border-stoneBorder rounded-full px-3 py-1">
+              <span>專注</span>
+              <input
+                type="number"
+                id="customFocusMin"
+                min="1"
+                max="180"
+                value="25"
+                class="w-11 bg-transparent text-center font-semibold text-charcoal outline-none tabular-nums"
+              />
+              <span>分</span>
+            </label>
+            <label class="flex items-center gap-1.5 bg-linen border border-stoneBorder rounded-full px-3 py-1">
+              <span>休息</span>
+              <input
+                type="number"
+                id="customBreakMin"
+                min="1"
+                max="60"
+                value="5"
+                class="w-10 bg-transparent text-center font-semibold text-charcoal outline-none tabular-nums"
+              />
+              <span>分</span>
+            </label>
+            <button
+              id="applyCustomTimeBtn"
+              type="button"
+              class="px-3 py-1 rounded-full bg-sand-light hover:bg-stoneBorder text-charcoal font-medium transition cursor-pointer"
+            >
+              套用時間
+            </button>
+          </div>
+
           <!-- 細緻 SVG 圓形進度條與大字體倒數 -->
           <div class="relative flex items-center justify-center my-4 sm:my-6">
             <svg class="w-60 h-60 sm:w-64 sm:h-64" viewBox="0 0 240 240">
@@ -332,12 +367,31 @@
         </div>
 
         <!-- 快捷加油互動鈕 -->
-        <div class="pt-4 border-t border-dashed border-stoneBorder flex items-center justify-between gap-2 flex-wrap">
-          <span class="text-xs text-taupe">送出即時鼓勵：</span>
+        <div class="pt-4 border-t border-dashed border-stoneBorder flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
+            <span class="text-xs text-taupe">送出即時鼓勵：</span>
+            <div class="flex items-center gap-2">
+              <button type="button" data-cheer="加油！你可以的 🔥" class="cheer-btn px-3 py-1.5 rounded-full text-xs bg-sage-light hover:bg-sage/25 text-sage-dark border border-sage/25 transition cursor-pointer">🔥 加油</button>
+              <button type="button" data-cheer="記得喝口水喔 💧" class="cheer-btn px-3 py-1.5 rounded-full text-xs bg-mist-light hover:bg-mist/25 text-mist-dark border border-mist/25 transition cursor-pointer">💧 喝水</button>
+              <button type="button" data-cheer="辛苦了，休息一下吧 ☕" class="cheer-btn px-3 py-1.5 rounded-full text-xs bg-sand-light hover:bg-stoneBorder/80 text-charcoal border border-stoneBorder transition cursor-pointer">☕ 休息</button>
+            </div>
+          </div>
+          <!-- 自訂鼓勵訊息輸入框 -->
           <div class="flex items-center gap-2">
-            <button type="button" data-cheer="加油！你可以的 🔥" class="cheer-btn px-3 py-1.5 rounded-full text-xs bg-sage-light hover:bg-sage/25 text-sage-dark border border-sage/25 transition cursor-pointer">🔥 加油</button>
-            <button type="button" data-cheer="記得喝口水喔 💧" class="cheer-btn px-3 py-1.5 rounded-full text-xs bg-mist-light hover:bg-mist/25 text-mist-dark border border-mist/25 transition cursor-pointer">💧 喝水</button>
-            <button type="button" data-cheer="辛苦了，休息一下吧 ☕" class="cheer-btn px-3 py-1.5 rounded-full text-xs bg-sand-light hover:bg-stoneBorder/80 text-charcoal border border-stoneBorder transition cursor-pointer">☕ 休息</button>
+            <input
+              type="text"
+              id="customCheerInput"
+              maxlength="40"
+              placeholder="想說什麼就打什麼，按 Enter 立即送出給好友..."
+              class="flex-1 bg-linen border border-stoneBorder focus:border-mist focus:ring-2 focus:ring-mist/15 rounded-xl px-3.5 py-2 text-xs text-charcoal outline-none transition"
+            />
+            <button
+              id="sendCustomCheerBtn"
+              type="button"
+              class="px-4 py-2 rounded-xl bg-mist hover:bg-mist-dark text-white text-xs font-medium transition cursor-pointer shrink-0"
+            >
+              發送
+            </button>
           </div>
         </div>
       </section>
@@ -544,7 +598,8 @@
       roomCode: initialRoom,
       nickname: '',
       updateStatus: async () => {},
-      sendCheer: async () => {}
+      sendCheer: async () => {},
+      syncSchedules: async () => {}
     };
 
     const roomStatusText = document.getElementById('roomStatusText');
@@ -562,7 +617,7 @@
     let localChannel = null;
     let localHeartbeatTimer = null;
     const localMembersMap = new Map();
-
+    let latestRoomSchedules = null;
     function escapeHtmlSafe(str) {
       return String(str)
         .replace(/&/g, '&amp;')
@@ -681,10 +736,14 @@
               if (conn && conn.open && conn !== fromConn) conn.send(msg);
             });
           }
-        } else if (msg.type === 'CHEER' && msg.payload) {
-          if (msg.payload.senderUid !== myUid && msg.payload.roomCode === window.CoStudySync.roomCode) {
-            if (typeof window.showGlobalToast === 'function') {
-              window.showGlobalToast(`<strong>${escapeHtmlSafe(msg.payload.senderName)}</strong>：${escapeHtmlSafe(msg.payload.message)}`, 'reward');
+        } else if (msg.type === 'SCHEDULES' && Array.isArray(msg.payload)) {
+          if (msg.roomCode === window.CoStudySync.roomCode) {
+            latestRoomSchedules = msg.payload;
+            if (typeof window.applyRemoteSchedules === 'function') {
+              window.applyRemoteSchedules(msg.payload);
+            }
+            if (msg.senderUid !== myUid && typeof window.showGlobalToast === 'function') {
+              window.showGlobalToast(`📅 <strong>${escapeHtmlSafe(msg.senderName || '夥伴')}</strong> 同步了今日行程！`, 'default');
             }
           }
           if (isRoomHost) {
@@ -696,352 +755,223 @@
           if (typeof window.triggerStatusSync === 'function') {
             window.triggerStatusSync();
           }
+        } else if (msg.type === 'CHEER' && msg.roomCode === window.CoStudySync.roomCode) {
+          if (msg.senderUid !== myUid && typeof window.showGlobalToast === 'function') {
+            window.showGlobalToast(`<strong>${escapeHtmlSafe(msg.senderName || '夥伴')}</strong>：${escapeHtmlSafe(msg.message)}`, 'reward');
+          }
+          if (isRoomHost) {
+            hostConnMap.forEach((conn) => {
+              if (conn && conn.open && conn !== fromConn) conn.send(msg);
+            });
+          }
         }
-      };
-
-      const broadcastMyState = (status = 'idle', mode = 'focus', completedCount = 0) => {
-        const safeRoom = (window.CoStudySync.roomCode || 'STUDY1').toUpperCase();
-        const me = {
-          uid: myUid,
-          roomCode: safeRoom,
-          nickname: window.CoStudySync.nickname || defaultName,
-          status,
-          mode,
-          completedCount: Number(completedCount) || 0,
-          updatedAt: Date.now()
-        };
-        localMembersMap.set(myUid, me);
-        sendMessageToPeers({ type: 'STATUS', payload: me });
-        renderRoom();
-      };
-
-      const sendCrossDeviceCheer = (message) => {
-        const safeRoom = (window.CoStudySync.roomCode || 'STUDY1').toUpperCase();
-        const payload = {
-          roomCode: safeRoom,
-          senderUid: myUid,
-          senderName: window.CoStudySync.nickname || defaultName,
-          message,
-          createdAt: Date.now()
-        };
-        sendMessageToPeers({ type: 'CHEER', payload });
-      };
-
-      window.CoStudySync.updateStatus = async (status, mode, completedCount) => {
-        broadcastMyState(status, mode, completedCount);
-      };
-      window.CoStudySync.sendCheer = async (message) => {
-        sendCrossDeviceCheer(message);
       };
 
       if (localChannel) {
         localChannel.onmessage = (event) => handleIncomingMessage(event.data);
       }
 
-      const connectPeerRoom = (safeRoom) => {
+      const peerConfig = {
+        config: {
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' }
+          ]
+        }
+      };
+
+      const connectToRoomPeer = (roomCode) => {
         if (typeof Peer === 'undefined') {
-          roomStatusText.textContent = `單機分頁：${safeRoom}`;
+          roomStatusText.textContent = '同機分頁模式';
           if (syncModeHint) syncModeHint.classList.remove('hidden');
           return;
         }
         if (peerInstance) {
-          peerInstance.destroy();
+          try { peerInstance.destroy(); } catch (e) {}
           peerInstance = null;
         }
         hostConnMap.clear();
         clientHostConn = null;
         isRoomHost = false;
 
-        const hostPeerId = `costudy_v1_${safeRoom}`;
-        const peerConfig = {
-          config: {
-            iceServers: [
-              { urls: 'stun:stun.l.google.com:19302' },
-              { urls: 'stun:stun1.l.google.com:19302' }
-            ]
-          }
-        };
+        try {
+          const hostId = `costudy-v1-room-${roomCode}`;
+          const hostPeer = new Peer(hostId, peerConfig);
+          peerInstance = hostPeer;
 
-        roomStatusText.textContent = `連線房間：${safeRoom}...`;
-        if (syncModeHint) syncModeHint.classList.add('hidden');
+          hostPeer.on('open', () => {
+            isRoomHost = true;
+            roomStatusText.textContent = `房間 ${roomCode} (已連線)`;
+            if (syncModeHint) syncModeHint.classList.add('hidden');
+            if (typeof window.triggerStatusSync === 'function') window.triggerStatusSync();
+          });
 
-        // 先嘗試成為房主（第一個進入此房號的手機）
-        const hostPeer = new Peer(hostPeerId, peerConfig);
-        peerInstance = hostPeer;
-
-        hostPeer.on('open', () => {
-          isRoomHost = true;
-          roomStatusText.textContent = `跨手機房主：${safeRoom}`;
-          if (typeof window.triggerStatusSync === 'function') window.triggerStatusSync();
-        });
-
-        hostPeer.on('connection', (conn) => {
-          conn.on('open', () => {
+          hostPeer.on('connection', (conn) => {
             hostConnMap.set(conn.peer, conn);
-            // 新成員連入時，把目前房間所有人的狀態同步給他
-            for (const data of localMembersMap.values()) {
-              if (data.roomCode === safeRoom) {
-                conn.send({ type: 'STATUS', payload: data });
+            conn.on('data', (data) => handleIncomingMessage(data, conn));
+            conn.on('open', () => {
+              if (typeof window.triggerStatusSync === 'function') window.triggerStatusSync();
+              if (latestRoomSchedules) {
+                conn.send({
+                  type: 'SCHEDULES',
+                  roomCode: window.CoStudySync.roomCode,
+                  senderUid: myUid,
+                  senderName: window.CoStudySync.nickname,
+                  payload: latestRoomSchedules
+                });
               }
+            });
+            conn.on('close', () => hostConnMap.delete(conn.peer));
+          });
+
+          hostPeer.on('error', (err) => {
+            if (err && err.type === 'unavailable-id') {
+              // 房主已存在，改為訪客連入房主
+              isRoomHost = false;
+              try { hostPeer.destroy(); } catch (e) {}
+              try {
+                const clientPeer = new Peer(peerConfig);
+                peerInstance = clientPeer;
+                clientPeer.on('open', () => {
+                  const conn = clientPeer.connect(hostId, { reliable: true });
+                  clientHostConn = conn;
+                  conn.on('open', () => {
+                    roomStatusText.textContent = `房間 ${roomCode} (已連線)`;
+                    if (syncModeHint) syncModeHint.classList.add('hidden');
+                    conn.send({ type: 'PING', roomCode });
+                    if (typeof window.triggerStatusSync === 'function') window.triggerStatusSync();
+                  });
+                  conn.on('data', (data) => handleIncomingMessage(data, conn));
+                  conn.on('close', () => {
+                    roomStatusText.textContent = `房間 ${roomCode} (重新連線中...)`;
+                  });
+                });
+              } catch (clientErr) {
+                roomStatusText.textContent = '同機分頁模式';
+                if (syncModeHint) syncModeHint.classList.remove('hidden');
+              }
+            } else {
+              roomStatusText.textContent = '同機分頁模式';
+              if (syncModeHint) syncModeHint.classList.remove('hidden');
             }
           });
-          conn.on('data', (data) => handleIncomingMessage(data, conn));
-          conn.on('close', () => {
-            hostConnMap.delete(conn.peer);
-          });
-        });
-
-        // 如果這個房號已經有人當房主了，自動切換成加入者連過去
-        hostPeer.on('error', (err) => {
-          if (err && err.type === 'unavailable-id') {
-            hostPeer.destroy();
-            const clientPeer = new Peer(undefined, peerConfig);
-            peerInstance = clientPeer;
-            isRoomHost = false;
-
-            clientPeer.on('open', () => {
-              const conn = clientPeer.connect(hostPeerId, { reliable: true });
-              clientHostConn = conn;
-              conn.on('open', () => {
-                roomStatusText.textContent = `已連線房間：${safeRoom}`;
-                if (typeof window.triggerStatusSync === 'function') window.triggerStatusSync();
-                conn.send({ type: 'PING', roomCode: safeRoom });
-              });
-              conn.on('data', (data) => handleIncomingMessage(data, conn));
-              conn.on('close', () => {
-                roomStatusText.textContent = `連線中斷：${safeRoom}`;
-              });
-            });
-          } else {
-            console.warn('PeerJS 連線提示:', err);
-          }
-        });
+        } catch (err) {
+          // Canvas 預覽環境禁止對外 WebSocket 時，自動平滑降級為同機分頁同步模式
+          console.warn('PeerJS WebSocket 在此環境受限，已自動切換為同機分頁模式:', err.message || err);
+          roomStatusText.textContent = '同機分頁模式';
+          if (syncModeHint) syncModeHint.classList.remove('hidden');
+          if (typeof window.triggerStatusSync === 'function') window.triggerStatusSync();
+        }
       };
 
-      const subscribeCrossRoom = (targetRoom) => {
-        const safeRoom = (targetRoom || 'STUDY1').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 10) || 'STUDY1';
-        window.CoStudySync.roomCode = safeRoom;
-        roomCodeInput.value = safeRoom;
-        // 同步更新網址列參數，方便隨時複製連結
-        try {
-          const newUrl = new URL(window.location.href);
-          newUrl.searchParams.set('room', safeRoom);
-          window.history.replaceState({}, '', newUrl);
-        } catch (e) {}
-        localMembersMap.clear();
-        if (typeof window.triggerStatusSync === 'function') {
-          window.triggerStatusSync();
-        } else {
-          broadcastMyState('idle', 'focus', 0);
-        }
-        connectPeerRoom(safeRoom);
+      window.CoStudySync.updateStatus = async (status, mode, count) => {
+        const payload = {
+          uid: myUid,
+          roomCode: window.CoStudySync.roomCode,
+          nickname: window.CoStudySync.nickname || defaultName,
+          status,
+          mode,
+          completedCount: count,
+          updatedAt: Date.now()
+        };
+        localMembersMap.set(myUid, payload);
+        renderRoom();
+        sendMessageToPeers({ type: 'STATUS', payload });
+      };
+
+      window.CoStudySync.sendCheer = async (message) => {
+        const msg = {
+          type: 'CHEER',
+          roomCode: window.CoStudySync.roomCode,
+          senderUid: myUid,
+          senderName: window.CoStudySync.nickname || defaultName,
+          message
+        };
+        sendMessageToPeers(msg);
+      };
+
+      window.CoStudySync.syncSchedules = async (scheduleList) => {
+        latestRoomSchedules = scheduleList;
+        sendMessageToPeers({
+          type: 'SCHEDULES',
+          roomCode: window.CoStudySync.roomCode,
+          senderUid: myUid,
+          senderName: window.CoStudySync.nickname || defaultName,
+          payload: scheduleList
+        });
       };
 
       joinRoomBtn.addEventListener('click', () => {
-        const nextName = friendNicknameInput.value.trim() || defaultName;
-        const nextRoom = (roomCodeInput.value.trim() || 'STUDY1').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 10) || 'STUDY1';
-        window.CoStudySync.nickname = nextName;
+        const newNick = friendNicknameInput.value.trim() || defaultName;
+        const newRoom = (roomCodeInput.value || 'STUDY1').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 10) || 'STUDY1';
+        const roomChanged = newRoom !== window.CoStudySync.roomCode;
 
-        // 如果房號沒有改變，且已經在連線中，只更新暱稱與狀態（避免把連線斷開！）
-        if (nextRoom === window.CoStudySync.roomCode && peerInstance && !peerInstance.destroyed) {
-          if (typeof window.triggerStatusSync === 'function') {
-            window.triggerStatusSync();
-          } else {
-            broadcastMyState('idle', 'focus', 0);
-          }
-          if (typeof window.showGlobalToast === 'function') {
-            window.showGlobalToast(`已更新暱稱為 <strong>${escapeHtmlSafe(nextName)}</strong> 並同步給好友！`, 'reward');
-          }
-          return;
+        window.CoStudySync.nickname = newNick;
+        window.CoStudySync.roomCode = newRoom;
+        roomCodeInput.value = newRoom;
+
+        const newUrl = `${window.location.pathname}?room=${encodeURIComponent(newRoom)}`;
+        window.history.replaceState(null, '', newUrl);
+
+        if (roomChanged) {
+          localMembersMap.clear();
+          connectToRoomPeer(newRoom);
+        } else if (typeof window.triggerStatusSync === 'function') {
+          window.triggerStatusSync();
         }
-
-        subscribeCrossRoom(nextRoom);
         if (typeof window.showGlobalToast === 'function') {
-          window.showGlobalToast(`已切換至房間 <strong>${escapeHtmlSafe(window.CoStudySync.roomCode)}</strong>！按右側 🔗 即可分享連結給朋友`, 'default');
+          window.showGlobalToast(roomChanged ? `已切換至房間 <strong>${escapeHtmlSafe(newRoom)}</strong>` : '已同步更新你的暱稱！', 'default');
         }
       });
 
       document.querySelectorAll('.cheer-btn').forEach((btn) => {
-        btn.addEventListener('click', async () => {
-          const msg = btn.getAttribute('data-cheer');
-          await sendCrossDeviceCheer(msg);
+        btn.addEventListener('click', () => {
+          const text = btn.getAttribute('data-cheer');
+          if (!text) return;
+          window.CoStudySync.sendCheer(text);
           if (typeof window.showGlobalToast === 'function') {
-            window.showGlobalToast(`已送出鼓勵：${escapeHtmlSafe(msg)}`, 'default');
+            window.showGlobalToast(`已送出鼓勵：${escapeHtmlSafe(text)}`, 'reward');
           }
         });
       });
 
-      subscribeCrossRoom(window.CoStudySync.roomCode);
-      clearInterval(localHeartbeatTimer);
-      localHeartbeatTimer = setInterval(() => {
-        if (typeof window.triggerStatusSync === 'function') {
-          window.triggerStatusSync();
+      const customCheerInput = document.getElementById('customCheerInput');
+      const sendCustomCheerBtn = document.getElementById('sendCustomCheerBtn');
+      const handleSendCustomCheer = () => {
+        if (!customCheerInput) return;
+        const text = customCheerInput.value.trim();
+        if (!text) return;
+        window.CoStudySync.sendCheer(text);
+        customCheerInput.value = '';
+        if (typeof window.showGlobalToast === 'function') {
+          window.showGlobalToast(`已送出鼓勵：${escapeHtmlSafe(text)}`, 'reward');
         }
-      }, 4000);
+      };
+      if (sendCustomCheerBtn) {
+        sendCustomCheerBtn.addEventListener('click', handleSendCustomCheer);
+      }
+      if (customCheerInput) {
+        customCheerInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            handleSendCustomCheer();
+          }
+        });
+      }
+
+      if (localHeartbeatTimer) clearInterval(localHeartbeatTimer);
+      localHeartbeatTimer = setInterval(() => {
+        if (typeof window.triggerStatusSync === 'function') window.triggerStatusSync();
+        renderRoom();
+      }, 10000);
+
+      connectToRoomPeer(window.CoStudySync.roomCode);
+      renderRoom();
     }
 
     async function initCoStudy() {
       try {
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-        if (typeof __firebase_config === 'undefined') {
-          initCrossDeviceSync();
-          return;
-        }
-
-        const firebaseConfig = JSON.parse(__firebase_config);
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
-
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
-
-        const user = auth.currentUser;
-        if (!user) return;
-
-        window.CoStudySync.userId = user.uid;
-        window.CoStudySync.isReady = true;
-
-        const defaultName = '夥伴-' + user.uid.slice(0, 4).toUpperCase();
-        window.CoStudySync.nickname = defaultName;
-        friendNicknameInput.value = defaultName;
-        roomCodeInput.value = window.CoStudySync.roomCode;
-
-        const updateStatus = async (status = 'idle', mode = 'focus', completedCount = 0) => {
-          if (!auth.currentUser) return;
-          const safeRoom = window.CoStudySync.roomCode || 'STUDY1';
-          const memberRef = doc(db, 'artifacts', appId, 'public', 'data', 'study_members', `${safeRoom}_${user.uid}`);
-          await setDoc(memberRef, {
-            uid: user.uid,
-            roomCode: safeRoom,
-            nickname: window.CoStudySync.nickname || defaultName,
-            status,
-            mode,
-            completedCount: Number(completedCount) || 0,
-            updatedAt: Date.now()
-          });
-        };
-
-        const sendCheer = async (message) => {
-          if (!auth.currentUser) return;
-          const safeRoom = window.CoStudySync.roomCode || 'STUDY1';
-          const cheersCol = collection(db, 'artifacts', appId, 'public', 'data', 'study_cheers');
-          await addDoc(cheersCol, {
-            roomCode: safeRoom,
-            senderUid: user.uid,
-            senderName: window.CoStudySync.nickname || defaultName,
-            message,
-            createdAt: Date.now()
-          });
-        };
-
-        window.CoStudySync.updateStatus = updateStatus;
-        window.CoStudySync.sendCheer = sendCheer;
-
-        function subscribeRoom(targetRoom) {
-          if (unsubscribeMembers) unsubscribeMembers();
-          if (unsubscribeCheers) unsubscribeCheers();
-
-          const safeRoom = (targetRoom || 'STUDY1').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 10) || 'STUDY1';
-          window.CoStudySync.roomCode = safeRoom;
-          roomCodeInput.value = safeRoom;
-          roomStatusText.textContent = `自習室：${safeRoom}`;
-
-          const membersCol = collection(db, 'artifacts', appId, 'public', 'data', 'study_members');
-          unsubscribeMembers = onSnapshot(
-            membersCol,
-            (snapshot) => {
-              const members = [];
-              const activeThreshold = Date.now() - 1000 * 60 * 30;
-              snapshot.forEach((docSnap) => {
-                const data = docSnap.data();
-                if (data.roomCode === safeRoom && (data.updatedAt || 0) > activeThreshold) {
-                  members.push(data);
-                }
-              });
-              members.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-              onlineCountBadge.textContent = `${members.length} 人在線`;
-
-              if (members.length === 0) {
-                roomMembersList.innerHTML = '<div class="text-center py-6 text-xs text-taupe">目前只有你在這裡，把房號分享給朋友吧！</div>';
-                return;
-              }
-
-              roomMembersList.innerHTML = members.map((m) => {
-                const isMe = m.uid === user.uid;
-                return `
-                  <div class="flex items-center justify-between gap-2 bg-linen/80 border ${isMe ? 'border-sage/40' : 'border-stoneBorder/70'} rounded-2xl px-4 py-2.5">
-                    <div class="flex items-center gap-2.5 min-w-0">
-                      <div class="w-8 h-8 rounded-full ${isMe ? 'bg-sage text-white' : 'bg-mist-light text-mist-dark'} flex items-center justify-center text-xs font-bold shrink-0">
-                        ${escapeHtmlSafe((m.nickname || '?').slice(0, 1))}
-                      </div>
-                      <div class="min-w-0">
-                        <p class="text-xs font-medium text-charcoal truncate">${escapeHtmlSafe(m.nickname)}${isMe ? ' <span class="text-[10px] text-taupe">(你)</span>' : ''}</p>
-                        <p class="text-[10px] text-taupe tabular-nums">今日完成 ${Number(m.completedCount) || 0} 次</p>
-                      </div>
-                    </div>
-                    ${getStatusBadge(m.status, m.mode)}
-                  </div>
-                `;
-              }).join('');
-            },
-            (err) => {
-              console.error('成員監聽失敗:', err);
-            }
-          );
-
-          lastCheerTimestamp = Date.now();
-          const cheersCol = collection(db, 'artifacts', appId, 'public', 'data', 'study_cheers');
-          unsubscribeCheers = onSnapshot(
-            cheersCol,
-            (snapshot) => {
-              snapshot.docChanges().forEach((change) => {
-                if (change.type === 'added') {
-                  const data = change.doc.data();
-                  if (data.roomCode === safeRoom && (data.createdAt || 0) > lastCheerTimestamp && data.senderUid !== user.uid) {
-                    if (typeof window.showGlobalToast === 'function') {
-                      window.showGlobalToast(`<strong>${escapeHtmlSafe(data.senderName)}</strong>：${escapeHtmlSafe(data.message)}`, 'reward');
-                    }
-                  }
-                }
-              });
-            },
-            (err) => {
-              console.error('加油訊息監聽失敗:', err);
-            }
-          );
-
-          if (typeof window.triggerStatusSync === 'function') {
-            window.triggerStatusSync();
-          } else {
-            updateStatus('idle', 'focus', 0);
-          }
-        }
-
-        joinRoomBtn.addEventListener('click', () => {
-          const nextName = friendNicknameInput.value.trim() || defaultName;
-          const nextRoom = roomCodeInput.value.trim() || 'STUDY1';
-          window.CoStudySync.nickname = nextName;
-          subscribeRoom(nextRoom);
-          if (typeof window.showGlobalToast === 'function') {
-            window.showGlobalToast(`已同步至自習室 <strong>${escapeHtmlSafe(window.CoStudySync.roomCode)}</strong>`, 'default');
-          }
-        });
-
-        document.querySelectorAll('.cheer-btn').forEach((btn) => {
-          btn.addEventListener('click', async () => {
-            const msg = btn.getAttribute('data-cheer');
-            await sendCheer(msg);
-            if (typeof window.showGlobalToast === 'function') {
-              window.showGlobalToast(`已送出鼓勵：${escapeHtmlSafe(msg)}`, 'default');
-            }
-          });
-        });
-
-        subscribeRoom(window.CoStudySync.roomCode);
+        initCrossDeviceSync();
       } catch (err) {
         console.error('初始化 CoStudy 失敗:', err);
         roomStatusText.textContent = '連線失敗';
@@ -1053,8 +983,10 @@
 
   <!-- 番茄鐘主邏輯 -->
   <script>
-    const FOCUS_SECONDS = 25 * 60;
-    const BREAK_SECONDS = 5 * 60;
+    let focusMinutes = 25;
+    let breakMinutes = 5;
+    let FOCUS_SECONDS = focusMinutes * 60;
+    let BREAK_SECONDS = breakMinutes * 60;
 
     let completedCount = 0;
     let timerMode = 'focus'; // 'focus' | 'break'
@@ -1073,6 +1005,9 @@
     const statusDot = document.getElementById('statusDot');
     const modeFocusBtn = document.getElementById('modeFocusBtn');
     const modeBreakBtn = document.getElementById('modeBreakBtn');
+    const customFocusMinInput = document.getElementById('customFocusMin');
+    const customBreakMinInput = document.getElementById('customBreakMin');
+    const applyCustomTimeBtn = document.getElementById('applyCustomTimeBtn');
     const startPauseBtn = document.getElementById('startPauseBtn');
     const startPauseText = document.getElementById('startPauseText');
     const playIcon = document.getElementById('playIcon');
@@ -1143,7 +1078,34 @@
 
     function renderStats() {
       completedCountEl.textContent = Number(completedCount).toLocaleString('zh-Hant');
-      totalFocusMinutesEl.textContent = Number(completedCount * 25).toLocaleString('zh-Hant');
+      totalFocusMinutesEl.textContent = Number(completedCount * focusMinutes).toLocaleString('zh-Hant');
+    }
+
+    function applyCustomDurations() {
+      const fVal = parseInt(customFocusMinInput?.value, 10);
+      const bVal = parseInt(customBreakMinInput?.value, 10);
+      if (Number.isNaN(fVal) || fVal < 1 || fVal > 180 || Number.isNaN(bVal) || bVal < 1 || bVal > 60) {
+        showToast('請輸入有效的分鐘數（專注 1-180 分、休息 1-60 分）', 'warning');
+        return;
+      }
+      focusMinutes = fVal;
+      breakMinutes = bVal;
+      FOCUS_SECONDS = focusMinutes * 60;
+      BREAK_SECONDS = breakMinutes * 60;
+
+      modeFocusBtn.textContent = `專注 ${focusMinutes}分`;
+      modeBreakBtn.textContent = `短休息 ${breakMinutes}分`;
+
+      pauseTimer();
+      totalDuration = timerMode === 'focus' ? FOCUS_SECONDS : BREAK_SECONDS;
+      timeLeft = totalDuration;
+      updateTimerUI();
+      renderStats();
+      showToast(`已更新時間：專注 ${focusMinutes} 分 / 休息 ${breakMinutes} 分`, 'default');
+    }
+
+    if (applyCustomTimeBtn) {
+      applyCustomTimeBtn.addEventListener('click', applyCustomDurations);
     }
 
     function updateTimerUI() {
@@ -1511,10 +1473,30 @@
         activeAlarmId = null;
         alarmLockModal.classList.add('hidden');
         renderSchedules();
+        broadcastSchedulesUpdate();
         if (typeof window.showGlobalToast === 'function') {
           window.showGlobalToast('任務完成！鬧鐘已成功解鎖 🎉', 'reward');
         }
       });
+
+      function broadcastSchedulesUpdate() {
+        if (window.CoStudySync && typeof window.CoStudySync.syncSchedules === 'function') {
+          window.CoStudySync.syncSchedules(schedules);
+        }
+      }
+
+      window.applyRemoteSchedules = (remoteList) => {
+        if (!Array.isArray(remoteList)) return;
+        schedules = remoteList.map((item) => ({
+          id: item.id || Date.now() + Math.random(),
+          time: String(item.time || '09:00'),
+          title: String(item.title || '專注時段'),
+          task: String(item.task || '確認準備好開始'),
+          done: Boolean(item.done),
+          triggered: Boolean(item.triggered)
+        }));
+        renderSchedules();
+      };
 
       function renderSchedules() {
         schedules.sort((a, b) => a.time.localeCompare(b.time));
@@ -1564,6 +1546,7 @@
             const id = Number(btn.getAttribute('data-del'));
             schedules = schedules.filter((s) => s.id !== id);
             renderSchedules();
+            broadcastSchedulesUpdate();
           });
         });
       }
@@ -1587,6 +1570,7 @@
           schedTitleInput.value = '';
           schedTaskInput.value = '';
           renderSchedules();
+          broadcastSchedulesUpdate();
           if (typeof window.showGlobalToast === 'function') {
             window.showGlobalToast(`已新增行程鬧鐘：<strong>${escapeSchedHtml(time)}</strong> ${escapeSchedHtml(title)}`, 'default');
           }
@@ -1761,6 +1745,7 @@ ${userText}`
           }));
 
           renderSchedules();
+          broadcastSchedulesUpdate();
           aiPlanStatus.textContent = `已完成 AI 規劃！共為你排入 ${schedules.length} 個番茄鐘鬧鐘行程。`;
           if (typeof window.showGlobalToast === 'function') {
             window.showGlobalToast(`AI 已為你排好 ${schedules.length} 個行程鬧鐘 ✨`, 'reward');
@@ -1769,6 +1754,7 @@ ${userText}`
           console.warn('AI API 無法連線，已自動切換為本地智慧排程:', err);
           schedules = buildLocalFallbackSchedule(userText);
           renderSchedules();
+          broadcastSchedulesUpdate();
           aiPlanStatus.textContent = `已透過智慧排程自動為你分配好 ${schedules.length} 個番茄鐘時段與時間！`;
           if (typeof window.showGlobalToast === 'function') {
             window.showGlobalToast(`已自動幫你排好 ${schedules.length} 個行程鬧鐘 ✨`, 'reward');

@@ -300,16 +300,29 @@
               class="w-full bg-linen border border-stoneBorder focus:border-mist focus:ring-2 focus:ring-mist/15 rounded-xl px-3 py-2.5 text-xs text-charcoal uppercase tracking-wider outline-none transition"
             />
           </div>
-          <div class="sm:col-span-3 flex items-end">
+          <div class="sm:col-span-3 flex items-end gap-1.5">
             <button
               id="joinRoomBtn"
               type="button"
-              class="w-full py-2.5 px-3 rounded-xl bg-mist hover:bg-mist-dark text-white text-xs font-medium transition cursor-pointer"
+              class="flex-1 py-2.5 px-3 rounded-xl bg-mist hover:bg-mist-dark text-white text-xs font-medium transition cursor-pointer"
             >
               加入/同步
             </button>
+            <button
+              id="copyInviteBtn"
+              type="button"
+              title="複製房間邀請連結"
+              class="py-2.5 px-2.5 rounded-xl bg-sand-light hover:bg-stoneBorder text-charcoal border border-stoneBorder text-xs font-medium transition cursor-pointer shrink-0"
+            >
+              🔗
+            </button>
           </div>
         </div>
+
+        <!-- 跨裝置連線提示 -->
+        <p id="syncModeHint" class="hidden text-[11px] text-roseDust-dark bg-roseDust-light/70 border border-roseDust/30 rounded-xl px-3 py-2 leading-relaxed">
+          ⚠️ <strong>目前為單機分頁模式：</strong>因為缺少雲端資料庫設定，目前只能在<strong>同一台裝置的多個瀏覽器分頁</strong>內同步，不同手機間無法即時連線。
+        </p>
 
         <!-- 線上成員狀態列表 -->
         <div id="roomMembersList" class="flex-1 flex flex-col gap-2.5 max-h-[300px] overflow-y-auto pr-1">
@@ -534,7 +547,32 @@
     const friendNicknameInput = document.getElementById('friendNickname');
     const roomCodeInput = document.getElementById('roomCodeInput');
     const joinRoomBtn = document.getElementById('joinRoomBtn');
+    const copyInviteBtn = document.getElementById('copyInviteBtn');
+    const syncModeHint = document.getElementById('syncModeHint');
     const roomMembersList = document.getElementById('roomMembersList');
+
+    // 從網址讀取 ?room= 房號（方便朋友點連結直接進同房）
+    const urlParams = new URLSearchParams(window.location.search);
+    const initialRoomFromUrl = (urlParams.get('room') || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 10);
+    if (initialRoomFromUrl) {
+      window.CoStudySync.roomCode = initialRoomFromUrl;
+    }
+
+    if (copyInviteBtn) {
+      copyInviteBtn.addEventListener('click', () => {
+        const shareUrl = new URL(window.location.href);
+        shareUrl.searchParams.set('room', window.CoStudySync.roomCode || 'STUDY1');
+        const tempInput = document.createElement('input');
+        tempInput.value = shareUrl.toString();
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        document.execCommand('copy');
+        document.body.removeChild(tempInput);
+        if (typeof window.showGlobalToast === 'function') {
+          window.showGlobalToast(`已複製房間 <strong>${escapeHtmlSafe(window.CoStudySync.roomCode)}</strong> 邀請連結！`, 'default');
+        }
+      });
+    }
 
     let unsubscribeMembers = null;
     let unsubscribeCheers = null;
@@ -680,7 +718,8 @@
         const safeRoom = (targetRoom || 'STUDY1').toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 10) || 'STUDY1';
         window.CoStudySync.roomCode = safeRoom;
         roomCodeInput.value = safeRoom;
-        roomStatusText.textContent = `同機連動：${safeRoom}`;
+        roomStatusText.textContent = `單機分頁：${safeRoom}`;
+        if (syncModeHint) syncModeHint.classList.remove('hidden');
         if (typeof window.triggerStatusSync === 'function') {
           window.triggerStatusSync();
         } else {
